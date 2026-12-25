@@ -1,15 +1,16 @@
 const path = require('path');
 const cors = require('cors');
-const dotenv = require('dotenv');
 const express = require('express');
+const config = require('./config');
 const itemsRouter = require('./routes/items');
 const linkPreviewRouter = require('./routes/linkPreview');
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-
 const app = express();
 
-app.use(cors());
+if (config.corsOrigins.length > 0) {
+  app.use(cors({ origin: config.corsOrigins }));
+}
+
 app.use(express.json());
 
 app.use('/api/items', itemsRouter);
@@ -18,6 +19,13 @@ app.use('/api/link-preview', linkPreviewRouter);
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+
+// Keep unknown API routes as JSON instead of falling through to static files.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found.' });
+});
+
+app.use(express.static(path.resolve(__dirname, '../../frontend')));
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found.' });
@@ -40,8 +48,6 @@ app.use((error, req, res, next) => {
   return res.status(500).json({ error: 'Internal server error.' });
 });
 
-const port = process.env.PORT || 3000;
-
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}`);
+app.listen(config.port, () => {
+  console.log(`Server listening on port ${config.port}`);
 });
