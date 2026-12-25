@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bookmark & Snippet Vault</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <h1>Bookmark &amp; Snippet Vault</h1>
+      </header>
+
+      <section class="panel item-form-section" aria-labelledby="item-form-heading">
+        <h2 id="item-form-heading">Tambah item</h2>
+        <form id="item-form">
+          <div class="form-field">
+            <label for="item-title">Judul</label>
+            <input id="item-title" name="title" type="text" required />
+          </div>
+
+          <div class="form-field">
+            <label for="item-type">Tipe</label>
+            <select id="item-type" name="type" required>
+              <option value="bookmark">Bookmark</option>
+              <option value="snippet">Snippet</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="item-content">Konten</label>
+            <textarea id="item-content" name="content" rows="6" required></textarea>
+          </div>
+
+          <div class="form-field">
+            <label for="item-tags">Tags</label>
+            <input
+              id="item-tags"
+              name="tags"
+              type="text"
+              placeholder="javascript, sql"
+            />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="item-submit">Simpan</button>
+            <button type="button" id="item-cancel-edit" hidden>Batal edit</button>
+          </div>
+          <p id="form-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel items-section" aria-labelledby="items-heading">
+        <h2 id="items-heading">Daftar item</h2>
+
+        <div class="filters" role="search">
+          <div class="form-field">
+            <label for="search-input">Cari</label>
+            <input
+              id="search-input"
+              name="search"
+              type="search"
+              placeholder="Cari judul atau konten"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="type-filter">Filter tipe</label>
+            <select id="type-filter" name="type">
+              <option value="">Semua tipe</option>
+              <option value="bookmark">Bookmark</option>
+              <option value="snippet">Snippet</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="tag-filter">Filter tag</label>
+            <input
+              id="tag-filter"
+              name="tag"
+              type="text"
+              placeholder="Contoh: javascript"
+            />
+          </div>
+        </div>
+
+        <p id="items-status" class="items-status" role="status" aria-live="polite">
+          Loading...
+        </p>
+        <div id="items-list" class="items-list" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
