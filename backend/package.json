@@ -4,6 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "migrate:up": "node-pg-migrate up -m migrations --envPath .env",
+    "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
+    "migrate:create": "node-pg-migrate create -m migrations --migration-filename-format index --envPath .env",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -13,6 +16,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.23.1"
   }
 }
