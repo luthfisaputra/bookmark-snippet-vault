@@ -3,6 +3,66 @@ const { pool } = require('../db');
 
 const router = express.Router();
 
+const MAX_ID = 2147483647;
+const SORT_CLAUSES = {
+  newest: 'created_at DESC, id DESC',
+  oldest: 'created_at ASC, id ASC',
+  title: 'LOWER(title) ASC, id ASC',
+  updated: 'updated_at DESC, id DESC',
+};
+
+function parseId(rawId) {
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id < 1 || id > MAX_ID) {
+    return null;
+  }
+  return id;
+}
+
+function parseBoolean(value, fieldName) {
+  if (typeof value !== 'boolean') {
+    return { error: `${fieldName} must be a boolean.` };
+  }
+  return { value };
+}
+
+function parseOptionalFields(body) {
+  const { favorite, archived, language } = body ?? {};
+  const result = {};
+
+  if (favorite !== undefined) {
+    const parsed = parseBoolean(favorite, 'Favorite');
+    if ('error' in parsed) {
+      return parsed;
+    }
+    result.favorite = parsed.value;
+  }
+
+  if (archived !== undefined) {
+    const parsed = parseBoolean(archived, 'Archived');
+    if ('error' in parsed) {
+      return parsed;
+    }
+    result.archived = parsed.value;
+  }
+
+  if (language !== undefined) {
+    if (language === null) {
+      result.language = null;
+    } else if (typeof language !== 'string') {
+      return { error: 'Language must be a string or null.' };
+    } else {
+      const trimmed = language.trim();
+      if (trimmed.length > 30) {
+        return { error: 'Language must be 30 characters or fewer.' };
+      }
+      result.language = trimmed || null;
+    }
+  }
+
+  return { value: result };
+}
+
 function parseItemInput(body) {
   const { title, type, content, tags } = body ?? {};
 
@@ -37,31 +97,134 @@ function parseItemInput(body) {
         )
     : [];
 
+  const optional = parseOptionalFields(body);
+  if ('error' in optional) {
+    return optional;
+  }
+
   return {
     value: {
       title: title.trim(),
       type,
       content,
       tags: tagArray,
+      ...optional.value,
     },
   };
 }
 
+function parseQueryBoolean(value, fieldName) {
+  if (value === undefined) {
+    return { value: undefined };
+  }
+  if (value === 'true') {
+    return { value: true };
+  }
+  if (value === 'false') {
+    return { value: false };
+  }
+  return { error: `${fieldName} must be "true" or "false".` };
+}
+
+function parseNonNegativeInteger(value, fieldName, minimum) {
+  if (value === undefined) {
+    return { value: undefined };
+  }
+  if (!/^\d+$/.test(value)) {
+    return { error: `${fieldName} must be an integer.` };
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < minimum) {
+    return { error: `${fieldName} must be an integer greater than or equal to ${minimum}.` };
+  }
+  return { value: parsed };
+}
+
 router.get('/', async (req, res) => {
-  const { type, tag, search } = req.query;
+  const {
+    type,
+    tag,
+    search,
+    favorite,
+    archived,
+    trashed,
+    sort,
+    limit,
+    offset,
+  } = req.query;
 
   if (
-    [type, tag, search].some(
-      (value) => value !== undefined && typeof value !== 'string',
-    )
+    [
+      type,
+      tag,
+      search,
+      favorite,
+      archived,
+      trashed,
+      sort,
+      limit,
+      offset,
+    ].some((value) => value !== undefined && typeof value !== 'string')
   ) {
     return res.status(400).json({
-      error: 'Type, tag, and search filters must be single values.',
+      error: 'Query parameters must be single values.',
     });
+  }
+
+  const favoriteFilter = parseQueryBoolean(favorite, 'favorite');
+  if ('error' in favoriteFilter) {
+    return res.status(400).json({ error: favoriteFilter.error });
+  }
+
+  const archivedFilter = parseQueryBoolean(archived, 'archived');
+  if ('error' in archivedFilter) {
+    return res.status(400).json({ error: archivedFilter.error });
+  }
+
+  const trashedFilter = parseQueryBoolean(trashed, 'trashed');
+  if ('error' in trashedFilter) {
+    return res.status(400).json({ error: trashedFilter.error });
+  }
+
+  const sortValue = sort?.trim() || 'newest';
+  if (!Object.hasOwn(SORT_CLAUSES, sortValue)) {
+    return res.status(400).json({
+      error: 'sort must be one of: newest, oldest, title, updated.',
+    });
+  }
+
+  const limitFilter = parseNonNegativeInteger(limit, 'limit', 1);
+  if ('error' in limitFilter) {
+    return res.status(400).json({ error: limitFilter.error });
+  }
+
+  const offsetFilter = parseNonNegativeInteger(offset, 'offset', 0);
+  if ('error' in offsetFilter) {
+    return res.status(400).json({ error: offsetFilter.error });
   }
 
   const filters = [];
   const values = [];
+
+  const isTrashed = trashedFilter.value === true;
+
+  if (isTrashed) {
+    filters.push('deleted_at IS NOT NULL');
+  } else {
+    filters.push('deleted_at IS NULL');
+  }
+
+  if (archivedFilter.value !== undefined) {
+    values.push(archivedFilter.value);
+    filters.push(`archived = $${values.length}`);
+  } else if (!isTrashed) {
+    filters.push('archived = false');
+  }
+
+  if (favoriteFilter.value !== undefined) {
+    values.push(favoriteFilter.value);
+    filters.push(`favorite = $${values.length}`);
+  }
 
   if (type?.trim()) {
     values.push(type.trim());
@@ -84,12 +247,31 @@ router.get('/', async (req, res) => {
 
   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
 
-  try {
-    const result = await pool.query(
-      `SELECT * FROM vault_items ${whereClause} ORDER BY created_at DESC`,
-      values,
-    );
+  const dataValues = [...values];
+  let paginationClause = '';
 
+  if (limitFilter.value !== undefined) {
+    dataValues.push(limitFilter.value);
+    paginationClause += ` LIMIT $${dataValues.length}`;
+  }
+  if (offsetFilter.value !== undefined) {
+    dataValues.push(offsetFilter.value);
+    paginationClause += ` OFFSET $${dataValues.length}`;
+  }
+
+  try {
+    const [countResult, result] = await Promise.all([
+      pool.query(
+        `SELECT COUNT(*)::int AS total FROM vault_items ${whereClause}`,
+        values,
+      ),
+      pool.query(
+        `SELECT * FROM vault_items ${whereClause} ORDER BY ${SORT_CLAUSES[sortValue]}${paginationClause}`,
+        dataValues,
+      ),
+    ]);
+
+    res.set('X-Total-Count', String(countResult.rows[0]?.total ?? 0));
     return res.json(result.rows);
   } catch (error) {
     console.error('Failed to fetch items:', error);
@@ -97,10 +279,35 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.get('/:id', async (req, res) => {
-  const id = Number(req.params.id);
+router.post('/:id/restore', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(404).json({ error: 'Item not found.' });
+  }
 
-  if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+  try {
+    const result = await pool.query(
+      `UPDATE vault_items
+       SET deleted_at = NULL
+       WHERE id = $1 AND deleted_at IS NOT NULL
+       RETURNING *`,
+      [id],
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Item not found in trash.' });
+    }
+
+    return res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Failed to restore item:', error);
+    return res.status(500).json({ error: 'Failed to restore item.' });
+  }
+});
+
+router.get('/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) {
     return res.status(404).json({ error: 'Item not found.' });
   }
 
@@ -122,27 +329,43 @@ router.get('/:id', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+  const id = parseId(req.params.id);
+  if (!id) {
     return res.status(404).json({ error: 'Item not found.' });
   }
 
   const parsed = parseItemInput(req.body);
-
   if ('error' in parsed) {
     return res.status(400).json({ error: parsed.error });
   }
 
-  const { title, type, content, tags } = parsed.value;
+  const { title, type, content, tags, favorite, archived, language } =
+    parsed.value;
+  const hasLanguage = language !== undefined;
 
   try {
     const result = await pool.query(
       `UPDATE vault_items
-       SET title = $1, type = $2, content = $3, tags = $4
-       WHERE id = $5
+       SET title = $1,
+           type = $2,
+           content = $3,
+           tags = $4,
+           favorite = COALESCE($5::boolean, favorite),
+           archived = COALESCE($6::boolean, archived),
+           language = CASE WHEN $7::boolean THEN $8::varchar(30) ELSE language END
+       WHERE id = $9
        RETURNING *`,
-      [title, type, content, tags, id],
+      [
+        title,
+        type,
+        content,
+        tags,
+        favorite ?? null,
+        archived ?? null,
+        hasLanguage,
+        language ?? null,
+        id,
+      ],
     );
 
     if (result.rowCount === 0) {
@@ -157,15 +380,35 @@ router.put('/:id', async (req, res) => {
 });
 
 router.delete('/:id', async (req, res) => {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+  const id = parseId(req.params.id);
+  if (!id) {
     return res.status(404).json({ error: 'Item not found.' });
   }
 
+  const permanentFilter = parseQueryBoolean(req.query.permanent, 'permanent');
+  if ('error' in permanentFilter) {
+    return res.status(400).json({ error: permanentFilter.error });
+  }
+
   try {
+    if (permanentFilter.value === true) {
+      const result = await pool.query(
+        'DELETE FROM vault_items WHERE id = $1 RETURNING *',
+        [id],
+      );
+
+      if (result.rowCount === 0) {
+        return res.status(404).json({ error: 'Item not found.' });
+      }
+
+      return res.json(result.rows[0]);
+    }
+
     const result = await pool.query(
-      'DELETE FROM vault_items WHERE id = $1 RETURNING *',
+      `UPDATE vault_items
+       SET deleted_at = CURRENT_TIMESTAMP
+       WHERE id = $1 AND deleted_at IS NULL
+       RETURNING *`,
       [id],
     );
 
@@ -182,7 +425,6 @@ router.delete('/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const parsed = parseItemInput(req.body);
-
   if ('error' in parsed) {
     return res.status(400).json({ error: parsed.error });
   }
@@ -191,10 +433,18 @@ router.post('/', async (req, res) => {
 
   try {
     const result = await pool.query(
-      `INSERT INTO vault_items (title, type, content, tags)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO vault_items (title, type, content, tags, favorite, archived, language)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [title, type, content, tags],
+      [
+        title,
+        type,
+        content,
+        tags,
+        parsed.value.favorite ?? false,
+        parsed.value.archived ?? false,
+        parsed.value.language ?? null,
+      ],
     );
 
     return res.status(201).json(result.rows[0]);
