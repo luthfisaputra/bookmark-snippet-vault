@@ -5,6 +5,8 @@ Aplikasi web lokal untuk menyimpan, mencari, dan mengelola bookmark serta potong
 ## Screenshot
 
 <!-- Tambahkan screenshot aplikasi di sini. -->
+<img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/9f5edb0a-f0c2-450f-adf1-2751fddb6f91" />
+
 
 ## Fitur
 
