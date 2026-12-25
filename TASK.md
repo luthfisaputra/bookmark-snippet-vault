@@ -30,5 +30,5 @@
 - [x] **3.8** Tambahkan tombol *Hapus* dengan konfirmasi singkat → `DELETE /api/items/:id`
 
 ## Fase 4: Uji Coba & Polish
-- [ ] **4.1** Uji kasus tepi (*edge case*): input kosong, tag berspasi/duplikat, dan matikan DB sebentar untuk cek pesan error UI
-- [ ] **4.2** Rapikan `README.md` singkat berisi cara instalasi & menjalankan project di lokal
+- [x] **4.1** Uji kasus tepi (*edge case*): input kosong, tag berspasi/duplikat, dan matikan DB sebentar untuk cek pesan error UI
+- [x] **4.2** Rapikan `README.md` singkat berisi cara instalasi & menjalankan project di lokal
