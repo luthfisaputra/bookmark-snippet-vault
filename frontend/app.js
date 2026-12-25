@@ -1,4 +1,6 @@
-const API_ITEMS_URL = 'http://localhost:3000/api/items';
+const API_BASE_URL = 'http://localhost:3000/api';
+const API_ITEMS_URL = `${API_BASE_URL}/items`;
+const API_LINK_PREVIEW_URL = `${API_BASE_URL}/link-preview`;
 const THEME_STORAGE_KEY = 'vault-theme';
 const THEME_LABELS = {
   system: 'Ikuti sistem',
@@ -65,6 +67,9 @@ const themeColorMeta = document.querySelector('#theme-color-meta');
 
 const titleInput = document.querySelector('#item-title');
 const titleError = document.querySelector('#item-title-error');
+const titleFetchButton = document.querySelector('#item-fetch-title');
+const titleFetchStatus = document.querySelector('#item-title-fetch-status');
+const titleFetchError = document.querySelector('#item-title-fetch-error');
 const typeInputs = Array.from(document.querySelectorAll('input[name="type"]'));
 const fieldUrl = document.querySelector('#field-url');
 const urlInput = document.querySelector('#item-url');
@@ -86,6 +91,11 @@ const state = {
   editingItemId: null,
   initialFormSnapshot: null,
   isSaving: false,
+  titleManual: false,
+  autoFilledTitle: null,
+  titleFetchRequestId: 0,
+  titleFetchTimer: null,
+  titleFetchPending: false,
   pendingDeleteItem: null,
   isDeleting: false,
   activeType: 'bookmark',
@@ -405,12 +415,361 @@ function filterByTagFromCard(tag) {
   tagFilterButton.focus();
 }
 
+// Bookmark platform & link preview
+const PLATFORM_DEFINITIONS = [
+  {
+    id: 'youtube',
+    label: 'YouTube',
+    hosts: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'],
+    video: true,
+  },
+  { id: 'vimeo', label: 'Vimeo', hosts: ['vimeo.com'], video: true },
+  {
+    id: 'dailymotion',
+    label: 'Dailymotion',
+    hosts: ['dailymotion.com', 'dai.ly'],
+    video: true,
+  },
+  { id: 'github', label: 'GitHub', hosts: ['github.com'] },
+  { id: 'gitlab', label: 'GitLab', hosts: ['gitlab.com'] },
+  { id: 'medium', label: 'Medium', hosts: ['medium.com'] },
+  { id: 'stackoverflow', label: 'Stack Overflow', hosts: ['stackoverflow.com'] },
+  { id: 'mdn', label: 'MDN', hosts: ['developer.mozilla.org'] },
+  { id: 'figma', label: 'Figma', hosts: ['figma.com'] },
+  { id: 'x', label: 'X', hosts: ['x.com', 'twitter.com'] },
+  { id: 'instagram', label: 'Instagram', hosts: ['instagram.com'] },
+  { id: 'tiktok', label: 'TikTok', hosts: ['tiktok.com'] },
+  { id: 'facebook', label: 'Facebook', hosts: ['facebook.com', 'fb.com'] },
+  { id: 'reddit', label: 'Reddit', hosts: ['reddit.com'] },
+  { id: 'linkedin', label: 'LinkedIn', hosts: ['linkedin.com'] },
+  { id: 'wikipedia', label: 'Wikipedia', hosts: ['wikipedia.org'] },
+  { id: 'npm', label: 'npm', hosts: ['npmjs.com'] },
+  { id: 'codepen', label: 'CodePen', hosts: ['codepen.io'] },
+  { id: 'dribbble', label: 'Dribbble', hosts: ['dribbble.com'] },
+  { id: 'behance', label: 'Behance', hosts: ['behance.net'] },
+  { id: 'notion', label: 'Notion', hosts: ['notion.so', 'notion.site'] },
+];
+
+const PREVIEW_CACHE_TTL_MS = 10 * 60 * 1000;
+const PREVIEW_ERROR_TTL_MS = 60 * 1000;
+const PREVIEW_TIMEOUT_MS = 8000;
+const PREVIEW_CACHE_MAX_ENTRIES = 100;
+const linkPreviewCache = new Map();
+
+function hostMatchesDomain(hostname, domain) {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+function getPlatformInfo(urlString) {
+  let parsed;
+
+  try {
+    parsed = new URL(urlString);
+  } catch {
+    return null;
+  }
+
+  const rawHost = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  const definition = PLATFORM_DEFINITIONS.find((platform) =>
+    platform.hosts.some((domain) => hostMatchesDomain(rawHost, domain)),
+  );
+
+  if (definition) {
+    return {
+      id: definition.id,
+      label: definition.label,
+      host: rawHost,
+      video: Boolean(definition.video),
+    };
+  }
+
+  return {
+    id: 'website',
+    label: rawHost.replace(/^www\./, '') || rawHost,
+    host: rawHost,
+    video: false,
+  };
+}
+
+function extractYouTubeVideoId(urlString) {
+  let parsed;
+
+  try {
+    parsed = new URL(urlString);
+  } catch {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  const isYouTubeHost = ['youtu.be', 'youtube.com', 'youtube-nocookie.com'].some(
+    (domain) => hostMatchesDomain(host, domain),
+  );
+
+  if (!isYouTubeHost) return null;
+
+  const path = parsed.pathname || '/';
+  let videoId = null;
+
+  if (hostMatchesDomain(host, 'youtu.be')) {
+    videoId = /^\/([A-Za-z0-9_-]{11})(?:\/|$)/.exec(path)?.[1] ?? null;
+  } else if (path === '/watch' || path === '/watch/') {
+    videoId = parsed.searchParams.get('v');
+  } else {
+    videoId =
+      /^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})(?:\/|$)/.exec(path)?.[1] ??
+      null;
+  }
+
+  return videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+}
+
+function detectVideoHint(urlString, platform) {
+  if (!platform?.video) return null;
+
+  let parsed;
+
+  try {
+    parsed = new URL(urlString);
+  } catch {
+    return null;
+  }
+
+  const path = parsed.pathname || '/';
+
+  if (platform.id === 'youtube') {
+    const videoId = extractYouTubeVideoId(urlString);
+    return videoId
+      ? {
+          provider: 'youtube',
+          thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        }
+      : null;
+  }
+
+  if (platform.id === 'vimeo') {
+    return /\/(\d{6,})(?:\/|$)/.test(path)
+      ? { provider: 'vimeo', thumbnailUrl: null }
+      : null;
+  }
+
+  if (platform.id === 'dailymotion') {
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+    const isShortHost = hostMatchesDomain(host, 'dai.ly');
+    const matchesVideo =
+      (isShortHost && /^\/[A-Za-z0-9]+(?:\/|$)/.test(path)) ||
+      /^\/(?:embed\/)?video\/[A-Za-z0-9]+(?:\/|$)/.test(path) ||
+      /^\/embed\/[A-Za-z0-9]+(?:\/|$)/.test(path);
+
+    return matchesVideo
+      ? { provider: 'dailymotion', thumbnailUrl: null }
+      : null;
+  }
+
+  return null;
+}
+
+function normalizeLinkPreview(data) {
+  if (!data || typeof data !== 'object') return null;
+
+  return {
+    title: typeof data.title === 'string' ? data.title.trim() : '',
+    siteName: typeof data.siteName === 'string' ? data.siteName.trim() : '',
+    kind: data.kind === 'video' ? 'video' : 'website',
+    provider: typeof data.provider === 'string' ? data.provider : null,
+    thumbnailUrl: getSafeHttpUrl(data.thumbnailUrl),
+  };
+}
+
+async function requestLinkPreview(url) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(
+    () => controller.abort(),
+    PREVIEW_TIMEOUT_MS,
+  );
+
+  try {
+    const response = await fetch(
+      `${API_LINK_PREVIEW_URL}?url=${encodeURIComponent(url)}`,
+      {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error('Link preview request failed.');
+    }
+
+    const normalized = normalizeLinkPreview(await response.json());
+    if (!normalized) {
+      throw new Error('Link preview response is invalid.');
+    }
+
+    return { ok: true, data: normalized };
+  } catch {
+    return { ok: false, data: null };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function getLinkPreview(url, { retryFailed = false } = {}) {
+  const cached = linkPreviewCache.get(url);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    if (!retryFailed || !cached.settled || cached.ok) {
+      return cached.promise;
+    }
+  }
+
+  if (cached) {
+    linkPreviewCache.delete(url);
+  }
+
+  const entry = {
+    promise: null,
+    expiresAt: Number.POSITIVE_INFINITY,
+    settled: false,
+    ok: false,
+  };
+
+  entry.promise = requestLinkPreview(url).then((result) => {
+    entry.settled = true;
+    entry.ok = result.ok;
+
+    if (linkPreviewCache.get(url) === entry) {
+      entry.expiresAt =
+        Date.now() +
+        (result.ok ? PREVIEW_CACHE_TTL_MS : PREVIEW_ERROR_TTL_MS);
+    }
+
+    return result;
+  });
+
+  linkPreviewCache.set(url, entry);
+
+  while (linkPreviewCache.size > PREVIEW_CACHE_MAX_ENTRIES) {
+    const oldestKey = linkPreviewCache.keys().next().value;
+    if (oldestKey === undefined || oldestKey === url) break;
+    linkPreviewCache.delete(oldestKey);
+  }
+
+  return entry.promise;
+}
+
+function createPlatformChip(platform) {
+  const chip = document.createElement('span');
+  chip.className = 'item-platform';
+  chip.setAttribute('data-platform', platform.id);
+  chip.append(createIcon(platform.video ? 'play' : 'globe'));
+
+  const label = document.createElement('span');
+  label.className = 'item-platform-label';
+  label.textContent = platform.label;
+  chip.append(label);
+
+  return chip;
+}
+
+function createVideoPreview({ safeUrl, title, platform }) {
+  const preview = document.createElement('a');
+  preview.className = 'item-preview';
+  preview.href = safeUrl;
+  preview.target = '_blank';
+  preview.rel = 'noopener noreferrer';
+
+  const accessibleTitle = String(title ?? '').trim() || 'bookmark';
+  preview.setAttribute(
+    'aria-label',
+    `Buka video ${accessibleTitle} di ${platform.label}`,
+  );
+
+  const fallback = document.createElement('span');
+  fallback.className = 'item-preview-fallback';
+  fallback.setAttribute('aria-hidden', 'true');
+
+  const play = document.createElement('span');
+  play.className = 'item-preview-play';
+  play.append(createIcon('play'));
+
+  const platformLabel = document.createElement('span');
+  platformLabel.className = 'item-preview-platform';
+  platformLabel.textContent = platform.label;
+
+  const hint = document.createElement('span');
+  hint.className = 'item-preview-hint';
+  hint.textContent = 'Tonton video';
+
+  fallback.append(play, platformLabel, hint);
+  preview.append(fallback);
+
+  return preview;
+}
+
+function setPreviewThumbnail(preview, thumbnailUrl) {
+  if (!thumbnailUrl) return;
+
+  const image = document.createElement('img');
+  image.className = 'item-preview-thumb';
+  image.alt = '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.setAttribute('loading', 'lazy');
+  image.setAttribute('referrerpolicy', 'no-referrer');
+
+  image.addEventListener('load', () => {
+    preview.classList.add('has-thumbnail');
+  });
+  image.addEventListener('error', () => {
+    preview.classList.remove('has-thumbnail');
+    image.remove();
+  });
+
+  preview.append(image);
+  image.src = thumbnailUrl;
+}
+
+function loadCardVideoPreview({
+  card,
+  preview,
+  urlElement,
+  safeUrl,
+  title,
+  platform,
+  videoHint,
+}) {
+  getLinkPreview(safeUrl).then((result) => {
+    if (!card.isConnected || !result.ok) return;
+
+    const { data } = result;
+    const isVideo =
+      data.kind === 'video' ||
+      data.provider !== null ||
+      Boolean(videoHint);
+
+    if (!isVideo) return;
+
+    let media = preview;
+
+    if (!media) {
+      media = createVideoPreview({ safeUrl, title, platform });
+      urlElement.before(media);
+    }
+
+    if (data.thumbnailUrl) {
+      setPreviewThumbnail(media, data.thumbnailUrl);
+    }
+  });
+}
+
 function createItemCard(item) {
   const card = document.createElement('article');
   card.className = 'item-card';
 
   const content =
     typeof item.content === 'string' ? item.content : String(item.content ?? '');
+  const safeUrl = item.type === 'bookmark' ? getSafeHttpUrl(content) : null;
+  const platform = safeUrl ? getPlatformInfo(safeUrl) : null;
 
   const meta = document.createElement('div');
   meta.className = 'item-card-meta';
@@ -422,6 +781,10 @@ function createItemCard(item) {
     document.createTextNode(item.type === 'snippet' ? 'Snippet' : 'Bookmark'),
   );
   meta.append(typeBadge);
+
+  if (platform) {
+    meta.append(createPlatformChip(platform));
+  }
 
   const formattedDate = formatItemDate(item.created_at);
   if (formattedDate) {
@@ -438,12 +801,26 @@ function createItemCard(item) {
 
   card.append(meta, title);
 
-  const safeUrl =
-    item.type === 'bookmark' ? getSafeHttpUrl(content) : null;
-
   if (item.type === 'snippet') {
     card.append(createSnippetContent(content));
   } else if (safeUrl) {
+    let previewElement = null;
+    const videoHint = detectVideoHint(safeUrl, platform);
+
+    if (videoHint) {
+      previewElement = createVideoPreview({
+        safeUrl,
+        title: item.title,
+        platform,
+      });
+
+      if (videoHint.thumbnailUrl) {
+        setPreviewThumbnail(previewElement, videoHint.thumbnailUrl);
+      }
+
+      card.append(previewElement);
+    }
+
     const link = document.createElement('a');
     link.className = 'item-url';
     link.href = safeUrl;
@@ -456,6 +833,18 @@ function createItemCard(item) {
     linkText.textContent = content.trim();
     link.append(linkText);
     card.append(link);
+
+    if (!videoHint || videoHint.provider !== 'youtube') {
+      loadCardVideoPreview({
+        card,
+        preview: previewElement,
+        urlElement: link,
+        safeUrl,
+        title: item.title,
+        platform,
+        videoHint,
+      });
+    }
   } else {
     const contentElement = document.createElement('p');
     contentElement.className = 'item-content';
@@ -1086,6 +1475,7 @@ function handleTypeChange() {
   }
 
   syncTypeFields();
+  handleBookmarkAutofillInput();
 }
 
 function validateForm() {
@@ -1319,6 +1709,152 @@ async function refreshTagMeta() {
   }
 }
 
+// Judul otomatis dari link
+function getValidBookmarkUrl(rawValue) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return null;
+
+  try {
+    const parsed = new URL(value);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function clearTitleFetchFeedback() {
+  titleFetchStatus.hidden = true;
+  titleFetchStatus.textContent = '';
+  titleFetchError.hidden = true;
+  titleFetchError.textContent = '';
+}
+
+function showTitleFetchLoading() {
+  titleFetchError.hidden = true;
+  titleFetchError.textContent = '';
+  titleFetchStatus.textContent = 'Mengambil judul…';
+  titleFetchStatus.hidden = false;
+}
+
+function showTitleFetchError(message) {
+  titleFetchStatus.hidden = true;
+  titleFetchStatus.textContent = '';
+  titleFetchError.textContent = message;
+  titleFetchError.hidden = false;
+}
+
+function updateTitleFetchButton() {
+  const isEdit = state.editingItemId !== null;
+  const isBookmark = getSelectedType() === 'bookmark';
+  const visible = isEdit && isBookmark;
+
+  titleFetchButton.hidden = !visible;
+  titleFetchButton.disabled = visible && state.titleFetchPending;
+
+  if (state.titleFetchPending) {
+    titleFetchButton.setAttribute('aria-busy', 'true');
+  } else {
+    titleFetchButton.removeAttribute('aria-busy');
+  }
+}
+
+function invalidateTitleFetch() {
+  state.titleFetchRequestId += 1;
+
+  if (state.titleFetchTimer !== null) {
+    window.clearTimeout(state.titleFetchTimer);
+    state.titleFetchTimer = null;
+  }
+
+  state.titleFetchPending = false;
+  clearTitleFetchFeedback();
+  updateTitleFetchButton();
+}
+
+function canAutoFillTitle() {
+  if (state.titleManual) return false;
+
+  const currentTitle = titleInput.value;
+  if (!currentTitle.trim()) return true;
+
+  return state.autoFilledTitle !== null && currentTitle === state.autoFilledTitle;
+}
+
+async function fetchTitleFromLink({ explicit = false } = {}) {
+  if (!itemDialog.open || getSelectedType() !== 'bookmark') return;
+
+  const url = getValidBookmarkUrl(urlInput.value);
+
+  if (!url) {
+    if (explicit) {
+      showTitleFetchError(
+        'Isi URL yang valid terlebih dahulu untuk mengambil judul.',
+      );
+    }
+    return;
+  }
+
+  if (!explicit && state.editingItemId !== null) return;
+
+  const requestId = ++state.titleFetchRequestId;
+  state.titleFetchPending = true;
+  updateTitleFetchButton();
+  showTitleFetchLoading();
+
+  const result = await getLinkPreview(url, { retryFailed: explicit });
+
+  if (requestId !== state.titleFetchRequestId) return;
+  if (!itemDialog.open || getSelectedType() !== 'bookmark') return;
+  if (getValidBookmarkUrl(urlInput.value) !== url) return;
+
+  state.titleFetchPending = false;
+  updateTitleFetchButton();
+
+  if (!result.ok) {
+    showTitleFetchError(
+      'Judul tidak dapat diambil otomatis. Isi judul secara manual.',
+    );
+    return;
+  }
+
+  const fetchedTitle = String(result.data.title ?? '')
+    .trim()
+    .slice(0, 150);
+
+  if (!fetchedTitle) {
+    showTitleFetchError('Judul tidak ditemukan. Isi judul secara manual.');
+    return;
+  }
+
+  if (!explicit && !canAutoFillTitle()) {
+    clearTitleFetchFeedback();
+    return;
+  }
+
+  titleInput.value = fetchedTitle;
+  state.autoFilledTitle = explicit ? null : fetchedTitle;
+  state.titleManual = explicit;
+  clearFieldError(titleInput, titleError);
+  clearTitleFetchFeedback();
+  clearFormError();
+}
+
+function handleBookmarkAutofillInput() {
+  invalidateTitleFetch();
+
+  if (!itemDialog.open || getSelectedType() !== 'bookmark') return;
+  if (state.editingItemId !== null) return;
+
+  const url = getValidBookmarkUrl(urlInput.value);
+  if (!url) return;
+
+  state.titleFetchTimer = window.setTimeout(() => {
+    state.titleFetchTimer = null;
+    fetchTitleFromLink({ explicit: false });
+  }, 350);
+}
+
 // Add / edit dialog
 function setFormMode(isEdit) {
   itemFormHeading.textContent = isEdit ? 'Edit item' : 'Tambah item';
@@ -1326,6 +1862,7 @@ function setFormMode(isEdit) {
     ? 'Perbarui detail item yang sudah tersimpan.'
     : 'Simpan bookmark atau potongan kode ke vault.';
   itemSubmit.textContent = isEdit ? 'Simpan perubahan' : 'Tambahkan item';
+  updateTitleFetchButton();
 }
 
 function getFormSnapshot() {
@@ -1376,8 +1913,11 @@ function resetFormState() {
   state.initialFormSnapshot = null;
   state.tags = [];
   state.activeType = 'bookmark';
+  state.titleManual = false;
+  state.autoFilledTitle = null;
   lastFormField = titleInput;
 
+  invalidateTitleFetch();
   hideDiscardPrompt();
 
   itemForm.reset();
@@ -1388,6 +1928,7 @@ function resetFormState() {
   clearAllValidation();
   setFormMode(false);
   syncTypeFields();
+  updateTitleFetchButton();
   renderTagChips();
   renderTagSuggestions();
 }
@@ -1405,11 +1946,14 @@ function startEditingItem(item) {
   if (itemDialog.open) return;
 
   state.editingItemId = item.id;
+  state.titleManual = false;
+  state.autoFilledTitle = null;
   state.tags = Array.isArray(item.tags)
     ? item.tags.filter((tag) => typeof tag === 'string' && tag.trim())
     : [];
   state.activeType = item.type === 'snippet' ? 'snippet' : 'bookmark';
 
+  invalidateTitleFetch();
   itemForm.reset();
   clearAllValidation();
   hideDiscardPrompt();
@@ -1430,6 +1974,7 @@ function startEditingItem(item) {
 
   tagInput.value = '';
   syncTypeFields();
+  updateTitleFetchButton();
   renderTagChips();
   renderTagSuggestions();
 
@@ -1766,10 +2311,20 @@ itemForm.addEventListener('focusin', (event) => {
 });
 
 titleInput.addEventListener('input', () => {
+  state.titleManual = true;
+  state.autoFilledTitle = null;
+  if (state.titleFetchPending || state.titleFetchTimer !== null) {
+    invalidateTitleFetch();
+  }
   clearFieldError(titleInput, titleError);
 });
 urlInput.addEventListener('input', () => {
   clearFieldError(urlInput, urlError);
+  handleBookmarkAutofillInput();
+});
+titleFetchButton.addEventListener('click', () => {
+  if (state.titleFetchPending) return;
+  fetchTitleFromLink({ explicit: true });
 });
 codeInput.addEventListener('input', () => {
   clearFieldError(codeInput, codeError);
