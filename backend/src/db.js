@@ -12,6 +12,10 @@ const pool = new Pool({
   password: process.env.PGPASSWORD,
 });
 
+pool.on('error', (error) => {
+  console.error('Unexpected PostgreSQL pool error:', error);
+});
+
 async function testConnection() {
   await pool.query('SELECT 1');
 }

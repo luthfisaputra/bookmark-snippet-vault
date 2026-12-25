@@ -26,7 +26,15 @@ function parseItemInput(body) {
   }
 
   const tagArray = tags
-    ? tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+    ? tags
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter((tag, index, allTags) =>
+          Boolean(tag) &&
+          allTags.findIndex(
+            (candidate) => candidate.toLowerCase() === tag.toLowerCase(),
+          ) === index
+        )
     : [];
 
   return {
