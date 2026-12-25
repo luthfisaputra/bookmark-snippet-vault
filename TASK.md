@@ -123,3 +123,45 @@
 - [x] **1.5 Dokumentasi** — Perbarui `SPEC.md` (skema + endpoint), README (cara migrasi, test, docker compose), dan deskripsi fitur.
 
 **Urutan pengerjaan:** 0.1 → 0.2 → 1.1 → 0.3 (compose butuh script migrasi) → 1.2 → 1.3 → 1.4 → 1.5.
+
+## Tahap 2: Modularisasi Frontend
+
+> **Konteks & aturan kerja:**
+> - Tujuan: memecah `frontend/app.js` (±2.519 baris) menjadi modul ES sebelum fitur Tahap 3 ditambahkan, **tanpa mengubah perilaku UI, teks, ID elemen, maupun atribut aksesibilitas**.
+> - Tetap Vanilla JS + ES module native (`<script type="module">`) yang disajikan Express; **tanpa framework dan tanpa bundler**.
+> - Semua modul tanpa side effect saat diimpor; inisialisasi lewat fungsi `init*()` yang dipanggil `main.js`.
+> - Hindari circular import: gunakan callback/event delegation yang dirangkai di `main.js`.
+> - Pertahankan skrip tema inline di `<head>` `index.html` untuk mencegah flash tema.
+> - `style.css` tetap satu file; pemecahan CSS ditunda sampai benar-benar dibutuhkan.
+> - Kerjakan **1 task per sesi**, pastikan aplikasi tetap berjalan setelah tiap task, lalu tunggu konfirmasi.
+>
+> **Struktur target (flat `frontend/js/`):**
+> ```text
+> frontend/
+> ├── index.html
+> ├── style.css
+> ├── package.json          # hanya {"type":"module"} untuk cek sintaks
+> └── js/
+>     ├── main.js           # entry: import & init semua fitur
+>     ├── dom.js            # referensi elemen DOM terpusat
+>     ├── state.js          # state bersama
+>     ├── api.js            # endpoint + fetch wrapper (abort/timeout/error)
+>     ├── utils.js          # helper murni: URL aman, format tanggal, parsing tag
+>     ├── theme.js          # mode terang/gelap & sinkronisasi tema
+>     ├── ui.js             # createIcon, showToast, copyText/clipboard
+>     ├── dialogs.js        # focus trap, backdrop close, helper dialog
+>     ├── preview.js        # deteksi platform, cache, preview video/link
+>     ├── items.js          # fetch + render daftar, kartu, state block
+>     ├── filters.js        # cari, filter tipe/tag, popover, chip, sinkron URL
+>     ├── tags.js           # metadata tag global (counts & knownTags)
+>     ├── item-form.js      # modal tambah/edit, validasi, input tag, dirty guard
+>     ├── title-autofill.js # autofill judul bookmark & tombol "Ambil judul"
+>     └── delete-dialog.js  # dialog hapus & confirmDeleteItem
+> ```
+
+- [ ] **2.1 Fondasi modul, entry point & helpers inti** — Pindahkan `frontend/app.js` → `frontend/js/main.js`; ubah `index.html` memakai `<script type="module" src="js/main.js"></script>`; tambah `frontend/package.json` (`{"type":"module","private":true}`) agar `node --check` bisa memeriksa modul. Buat `js/dom.js` (semua `querySelector`/`querySelectorAll` terpusat), `js/state.js` (objek `state` + helper reset bila perlu), `js/utils.js` (`getSafeHttpUrl`, `formatItemDate`, `cleanTag`), dan `js/api.js` (konstanta `/api`, `fetchItems`, `createItem`, `updateItem`, `deleteItem`, `fetchLinkPreview` dengan AbortController/timeout serta pesan error yang sama seperti sekarang). Pastikan tidak ada variabel global implisit yang pecah di mode strict ES module. **Uji:** halaman termuat tanpa error console, `backend` test tetap lulus, semua fitur v1 masih berfungsi.
+- [ ] **2.2 Modul tema, UI dasar & dialog** — Buat `js/theme.js` (seluruh logika `vault-theme`, picker, sinkronisasi OS & antar-tab), `js/ui.js` (`createIcon`, `showToast`, `copyText` + timer feedback tombol salin), dan `js/dialogs.js` (`getFocusableElements`, `trapDialogFocus`, `addBackdropClose`). Pindahkan listener terkait ke fungsi `initTheme()`, `initThemeControls()`, dst. **Uji:** 3 pilihan tema, persistensi setelah reload, sinkron antar-tab, no flash; toast dan feedback "Tersalin" tetap sama.
+- [ ] **2.3 Modul preview link & daftar item** — Pecah `js/preview.js` (definisi platform, deteksi hostname, cache klien, request metadata, chip platform, preview video YouTube/Vimeo/Dailymotion, fallback thumbnail) dan `js/items.js` (kartu item, `createSnippetContent`, loading/empty/error state, `fetchItems`, `renderItems`, `setItemsStatus`, `focusItemsHeading`, tombol copy/buka link). Klik tag di kartu memakai callback `onTagSelect(tag)` yang disuntikkan dari `main.js` agar tidak impor melingkar dengan `filters.js`. **Uji:** chip/fallback domain, preview video & rasio 16:9, copy snippet, state kosong/loading/error, tombol "Coba lagi", klik tag pada kartu.
+- [ ] **2.4 Modul filter, sinkronisasi URL & metadata tag** — Pecah `js/filters.js` (pencarian + debounce, filter tipe, popover tag + pencarian tag, chip filter aktif, reset, sinkronisasi query URL, `popstate`) dan `js/tags.js` (`refreshTagMeta`, hitung `tagCounts`/`knownTags`, status loading/error). Karena `refreshTagMeta` memicu render opsi filter dan saran tag di form, hubungkan lewat callback/listener yang didaftarkan `main.js`. **Uji:** deep link URL (`q`, tipe, tag), back/forward browser, popover tag, chip, reset, state kosong hasil filter, dan `tags.js` tidak error saat endpoint gagal.
+- [ ] **2.5 Modul form item, autofill judul & dialog hapus** — Pecah `js/item-form.js` (validasi field, tukar field URL/kode, input tag + chip + saran, mode tambah/edit, snapshot dirty guard + `#discard-prompt`, simpan dengan error inline/retry, `startEditingItem`), `js/title-autofill.js` (`getValidBookmarkUrl`, loading/error inline, pengabaian respons lama, tombol **"Ambil judul"** di mode edit), dan `js/delete-dialog.js` (dialog hapus, busy state, error inline, retry). Gunakan helper dari `js/dialogs.js`. **Uji:** regresi autofill judul, dirty guard, tambah/edit bookmark & snippet, validasi, error simpan, dialog hapus + Escape/Batal/retry.
+- [ ] **2.6 Entrypoint akhir, cek sintaks & QA regresi penuh** — Rampingkan `js/main.js` sehingga hanya berisi import, wiring callback (`onTagSelect`, refresh tag, refresh daftar), dan pemanggilan `init*`; pastikan tidak ada duplikasi fungsi atau kode mati. Hapus `frontend/app.js` lama bila masih ada. Tambahkan daftar isi komentar di bagian atas `style.css` (opsional, tidak memecah file) dan script cek sintaks (`node --check js/*.js` via `frontend/package.json`) yang bisa dipanggil CI. Jalankan QA regresi menyeluruh seperti Tahap 5 sebelumnya (tema, preview, autofill, dirty guard, filter/URL, modal, hapus, toast, error state, mobile 390/320 tanpa overflow, 0 error JavaScript, route `/api/*` 404 JSON tetap aman).
