@@ -70,13 +70,15 @@ router.get('/', async (req, res) => {
 
   if (tag?.trim()) {
     values.push(tag.trim());
-    filters.push(`$${values.length} = ANY(tags)`);
+    filters.push(
+      `EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE lower(t) = lower($${values.length}))`,
+    );
   }
 
   if (search?.trim()) {
     values.push(`%${search.trim()}%`);
     filters.push(
-      `(title ILIKE $${values.length} OR content ILIKE $${values.length})`,
+      `(title ILIKE $${values.length} OR content ILIKE $${values.length} OR EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE t ILIKE $${values.length}))`,
     );
   }
 
