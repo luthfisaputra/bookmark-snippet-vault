@@ -3,17 +3,24 @@ const cors = require('cors');
 const express = require('express');
 const config = require('./config');
 const itemsRouter = require('./routes/items');
+const tagsRouter = require('./routes/tags');
 const linkPreviewRouter = require('./routes/linkPreview');
 
 const app = express();
 
 if (config.corsOrigins.length > 0) {
-  app.use(cors({ origin: config.corsOrigins }));
+  app.use(
+    cors({
+      origin: config.corsOrigins,
+      exposedHeaders: ['X-Total-Count'],
+    }),
+  );
 }
 
 app.use(express.json());
 
 app.use('/api/items', itemsRouter);
+app.use('/api/tags', tagsRouter);
 app.use('/api/link-preview', linkPreviewRouter);
 
 app.get('/api/health', (req, res) => {
