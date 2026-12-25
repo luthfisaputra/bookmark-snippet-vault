@@ -3,94 +3,560 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Bookmark & Snippet Vault</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" id="theme-color-meta" />
+    <title>Bookmark &amp; Snippet Vault</title>
+    <script>
+      (function () {
+        var preference = 'system';
+        try {
+          var saved = window.localStorage.getItem('vault-theme');
+          if (saved === 'light' || saved === 'dark' || saved === 'system') {
+            preference = saved;
+          }
+        } catch (error) {}
+        var prefersDark = false;
+        try {
+          prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (error) {}
+        var resolved =
+          preference === 'dark' || (preference === 'system' && prefersDark)
+            ? 'dark'
+            : 'light';
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute(
+          'data-theme-preference',
+          preference,
+        );
+        var themeColorMeta = document.getElementById('theme-color-meta');
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute(
+            'content',
+            resolved === 'dark' ? '#111a2b' : '#ffffff',
+          );
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-bookmark" viewBox="0 0 24 24">
+        <path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z" />
+      </symbol>
+      <symbol id="icon-code" viewBox="0 0 24 24">
+        <path d="m8 8-4 4 4 4" />
+        <path d="m16 8 4 4-4 4" />
+        <path d="m13.5 5-3 14" />
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </symbol>
+      <symbol id="icon-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12" />
+        <path d="M18 6 6 18" />
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </symbol>
+      <symbol id="icon-tag" viewBox="0 0 24 24">
+        <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+        <circle cx="7.5" cy="7.5" r="1.25" />
+      </symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </symbol>
+      <symbol id="icon-external-link" viewBox="0 0 24 24">
+        <path d="M15 3h6v6" />
+        <path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18" />
+        <path d="M8 6V4h8v2" />
+        <path d="m19 6-1 14H6L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+      </symbol>
+      <symbol id="icon-check-circle" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="m8.5 12.5 2.3 2.3 4.7-5.1" />
+      </symbol>
+      <symbol id="icon-alert-circle" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7.5v5" />
+        <path d="M12 16.5h.01" />
+      </symbol>
+      <symbol id="icon-refresh" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+        <path d="M3 21v-5h5" />
+        <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+        <path d="M21 3v5h-5" />
+      </symbol>
+      <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="icon-monitor" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="12" rx="2" />
+        <path d="M8 20h8" />
+        <path d="M12 16v4" />
+      </symbol>
+      <symbol id="icon-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+      <symbol id="icon-moon" viewBox="0 0 24 24">
+        <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z" />
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24">
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      </symbol>
+    </svg>
+
+    <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
+
+    <header class="app-header">
+      <div class="app-header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon"><use href="#icon-bookmark" /></svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">Vault</span>
+            <span class="brand-sub">Bookmark &amp; Snippet</span>
+          </span>
+        </div>
+
+        <div class="header-actions">
+          <div class="theme-picker" id="theme-picker">
+            <button
+              type="button"
+              class="icon-btn theme-button"
+              id="theme-button"
+              aria-label="Tema tampilan: Ikuti sistem"
+              aria-expanded="false"
+              aria-controls="theme-menu"
+              title="Tema tampilan: Ikuti sistem"
+            >
+              <svg
+                class="icon theme-button-icon theme-button-icon--system"
+                aria-hidden="true"
+              >
+                <use href="#icon-monitor" />
+              </svg>
+              <svg
+                class="icon theme-button-icon theme-button-icon--light"
+                aria-hidden="true"
+              >
+                <use href="#icon-sun" />
+              </svg>
+              <svg
+                class="icon theme-button-icon theme-button-icon--dark"
+                aria-hidden="true"
+              >
+                <use href="#icon-moon" />
+              </svg>
+            </button>
+
+            <div
+              class="theme-menu"
+              id="theme-menu"
+              role="radiogroup"
+              aria-label="Pilihan tema"
+              hidden
+            >
+              <p class="theme-menu-title" aria-hidden="true">Tampilan</p>
+              <label class="theme-option">
+                <input
+                  type="radio"
+                  name="theme-preference"
+                  value="system"
+                  checked
+                />
+                <span class="theme-option-content">
+                  <svg class="icon theme-option-icon" aria-hidden="true">
+                    <use href="#icon-monitor" />
+                  </svg>
+                  <span class="theme-option-label">Ikuti sistem</span>
+                  <svg class="icon theme-option-check" aria-hidden="true">
+                    <use href="#icon-check" />
+                  </svg>
+                </span>
+              </label>
+              <label class="theme-option">
+                <input type="radio" name="theme-preference" value="light" />
+                <span class="theme-option-content">
+                  <svg class="icon theme-option-icon" aria-hidden="true">
+                    <use href="#icon-sun" />
+                  </svg>
+                  <span class="theme-option-label">Terang</span>
+                  <svg class="icon theme-option-check" aria-hidden="true">
+                    <use href="#icon-check" />
+                  </svg>
+                </span>
+              </label>
+              <label class="theme-option">
+                <input type="radio" name="theme-preference" value="dark" />
+                <span class="theme-option-content">
+                  <svg class="icon theme-option-icon" aria-hidden="true">
+                    <use href="#icon-moon" />
+                  </svg>
+                  <span class="theme-option-label">Gelap</span>
+                  <svg class="icon theme-option-check" aria-hidden="true">
+                    <use href="#icon-check" />
+                  </svg>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary" id="open-add-item">
+            <svg class="icon" aria-hidden="true"><use href="#icon-plus" /></svg>
+            <span>Tambah item</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
     <main class="app-shell">
-      <header class="app-header">
-        <h1>Bookmark &amp; Snippet Vault</h1>
-      </header>
-
-      <section class="panel item-form-section" aria-labelledby="item-form-heading">
-        <h2 id="item-form-heading">Tambah item</h2>
-        <form id="item-form">
-          <div class="form-field">
-            <label for="item-title">Judul</label>
-            <input id="item-title" name="title" type="text" required />
-          </div>
-
-          <div class="form-field">
-            <label for="item-type">Tipe</label>
-            <select id="item-type" name="type" required>
-              <option value="bookmark">Bookmark</option>
-              <option value="snippet">Snippet</option>
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label for="item-content">Konten</label>
-            <textarea id="item-content" name="content" rows="6" required></textarea>
-          </div>
-
-          <div class="form-field">
-            <label for="item-tags">Tags</label>
-            <input
-              id="item-tags"
-              name="tags"
-              type="text"
-              placeholder="javascript, sql"
-            />
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" id="item-submit">Simpan</button>
-            <button type="button" id="item-cancel-edit" hidden>Batal edit</button>
-          </div>
-          <p id="form-status" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <section class="panel items-section" aria-labelledby="items-heading">
-        <h2 id="items-heading">Daftar item</h2>
-
-        <div class="filters" role="search">
-          <div class="form-field">
-            <label for="search-input">Cari</label>
+      <section class="toolbar" role="search" aria-label="Pencarian dan filter">
+        <div class="toolbar-row">
+          <div class="search-field">
+            <label class="visually-hidden" for="search-input">Cari item</label>
+            <svg class="icon search-field-icon" aria-hidden="true">
+              <use href="#icon-search" />
+            </svg>
             <input
               id="search-input"
               name="search"
               type="search"
-              placeholder="Cari judul atau konten"
+              placeholder="Cari judul, isi, tag…"
+              autocomplete="off"
+              spellcheck="false"
             />
+            <button
+              type="button"
+              class="search-clear"
+              id="search-clear"
+              aria-label="Bersihkan pencarian"
+              hidden
+            >
+              <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+            </button>
           </div>
 
-          <div class="form-field">
-            <label for="type-filter">Filter tipe</label>
-            <select id="type-filter" name="type">
-              <option value="">Semua tipe</option>
-              <option value="bookmark">Bookmark</option>
-              <option value="snippet">Snippet</option>
-            </select>
-          </div>
+          <fieldset class="type-filter" id="type-filter">
+            <legend class="visually-hidden">Filter tipe</legend>
+            <div class="segmented segmented--filter">
+              <label class="segment">
+                <input type="radio" name="type-filter" value="" checked />
+                <span class="segment-label">Semua</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="type-filter" value="bookmark" />
+                <span class="segment-label">Bookmark</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="type-filter" value="snippet" />
+                <span class="segment-label">Snippet</span>
+              </label>
+            </div>
+          </fieldset>
 
-          <div class="form-field">
-            <label for="tag-filter">Filter tag</label>
-            <input
-              id="tag-filter"
-              name="tag"
-              type="text"
-              placeholder="Contoh: javascript"
-            />
+          <div class="tag-filter" id="tag-filter">
+            <button
+              type="button"
+              class="btn btn-secondary tag-filter-button"
+              id="tag-filter-button"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-controls="tag-popover"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#icon-tag" /></svg>
+              <span class="tag-filter-button-label" id="tag-filter-button-label"
+                >Tag</span
+              >
+              <svg class="icon tag-filter-chevron" aria-hidden="true">
+                <use href="#icon-chevron-down" />
+              </svg>
+            </button>
+
+            <div
+              class="tag-popover"
+              id="tag-popover"
+              role="dialog"
+              aria-label="Filter berdasarkan tag"
+              hidden
+            >
+              <div class="tag-popover-header">
+                <p class="tag-popover-title">Filter tag</p>
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-sm"
+                  id="tag-popover-close"
+                  aria-label="Tutup daftar tag"
+                >
+                  <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+                </button>
+              </div>
+              <div class="tag-popover-search" id="tag-popover-search-wrap" hidden>
+                <label class="visually-hidden" for="tag-popover-search">Cari tag</label>
+                <input
+                  id="tag-popover-search"
+                  type="search"
+                  placeholder="Cari tag…"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div
+                class="tag-options"
+                id="tag-options"
+                role="group"
+                aria-label="Daftar tag"
+              ></div>
+              <p class="tag-popover-empty" id="tag-popover-empty" hidden></p>
+            </div>
           </div>
         </div>
 
-        <p id="items-status" class="items-status" role="status" aria-live="polite">
-          Loading...
-        </p>
-        <div id="items-list" class="items-list" aria-live="polite"></div>
+        <div class="active-filters" id="active-filters" hidden>
+          <span class="active-filters-label">Filter aktif</span>
+          <div class="filter-chips" id="filter-chips"></div>
+          <button type="button" class="link-button" id="reset-filters">
+            Reset semua
+          </button>
+        </div>
+      </section>
+
+      <section class="items-section" aria-labelledby="items-heading">
+        <div class="section-header">
+          <h2 id="items-heading" tabindex="-1">Daftar item</h2>
+          <p id="items-status" class="items-status" role="status" aria-live="polite">
+            Memuat item…
+          </p>
+        </div>
+        <div id="items-list" class="items-list"></div>
       </section>
     </main>
+
+    <dialog
+      id="item-dialog"
+      class="modal"
+      aria-labelledby="item-form-heading"
+      aria-describedby="item-form-subtitle"
+    >
+      <form id="item-form" class="modal-form" novalidate>
+        <header class="modal-header">
+          <div>
+            <h2 id="item-form-heading">Tambah item</h2>
+            <p id="item-form-subtitle" class="modal-subtitle">
+              Simpan bookmark atau potongan kode ke vault.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="icon-btn"
+            id="item-dialog-close"
+            aria-label="Tutup dialog"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div id="form-error" class="form-alert" role="alert" hidden></div>
+
+          <div class="form-field">
+            <label for="item-title">Judul</label>
+            <input
+              id="item-title"
+              name="title"
+              type="text"
+              maxlength="150"
+              autocomplete="off"
+              required
+              aria-describedby="item-title-error"
+            />
+            <p class="field-error" id="item-title-error" role="alert" hidden></p>
+          </div>
+
+          <fieldset class="form-field type-fieldset">
+            <legend class="field-label">Tipe</legend>
+            <div class="segmented">
+              <label class="segment">
+                <input type="radio" name="type" value="bookmark" checked />
+                <span class="segment-label">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-bookmark" /></svg>
+                  Bookmark
+                </span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="type" value="snippet" />
+                <span class="segment-label">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-code" /></svg>
+                  Snippet
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-field" id="field-url">
+            <label for="item-url">URL</label>
+            <input
+              id="item-url"
+              name="url"
+              type="url"
+              inputmode="url"
+              placeholder="https://contoh.com/dokumentasi"
+              autocomplete="url"
+              spellcheck="false"
+              required
+              aria-describedby="item-url-hint item-url-error"
+            />
+            <p class="field-hint" id="item-url-hint">Diawali http:// atau https://</p>
+            <p class="field-error" id="item-url-error" role="alert" hidden></p>
+          </div>
+
+          <div class="form-field" id="field-code" hidden>
+            <label for="item-code">Kode</label>
+            <textarea
+              id="item-code"
+              name="code"
+              class="code-input"
+              rows="7"
+              placeholder="Tempel potongan kode di sini…"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+              aria-describedby="item-code-error"
+            ></textarea>
+            <p class="field-error" id="item-code-error" role="alert" hidden></p>
+          </div>
+
+          <div class="form-field">
+            <label for="item-tags">
+              Tag <span class="label-optional">(opsional)</span>
+            </label>
+            <div class="tag-input" id="tag-input-wrap">
+              <div class="tag-chips" id="tag-chips"></div>
+              <input
+                id="item-tags"
+                type="text"
+                placeholder="Ketik tag lalu Enter atau koma"
+                autocomplete="off"
+                aria-describedby="tag-hint"
+              />
+            </div>
+            <p class="field-hint" id="tag-hint">
+              Tekan Enter atau koma untuk menambah tag.
+            </p>
+            <div class="tag-suggestions" id="tag-suggestions" hidden>
+              <span class="tag-suggestions-label">Tag yang ada:</span>
+              <div
+                class="tag-suggestions-list"
+                id="tag-suggestions-list"
+                role="group"
+                aria-label="Saran tag"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="discard-prompt" id="discard-prompt" hidden>
+          <p class="discard-prompt-text" id="discard-prompt-text" role="alert">
+            Perubahan belum disimpan. Buang perubahan?
+          </p>
+          <div class="discard-prompt-actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              id="discard-cancel"
+              aria-describedby="discard-prompt-text"
+            >
+              Lanjut mengedit
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger btn-sm"
+              id="discard-confirm"
+            >
+              Buang perubahan
+            </button>
+          </div>
+        </div>
+
+        <footer class="modal-footer">
+          <span class="modal-shortcut" aria-hidden="true">
+            <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd>
+          </span>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="item-cancel">
+              Batal
+            </button>
+            <button type="submit" class="btn btn-primary" id="item-submit">
+              Tambahkan item
+            </button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog
+      id="delete-dialog"
+      class="modal modal--confirm"
+      aria-labelledby="delete-dialog-title"
+      aria-describedby="delete-dialog-message delete-dialog-hint"
+    >
+      <div class="confirm-body">
+        <span class="confirm-icon" aria-hidden="true">
+          <svg class="icon"><use href="#icon-trash" /></svg>
+        </span>
+        <div class="confirm-text">
+          <h2 id="delete-dialog-title">Hapus item?</h2>
+          <p id="delete-dialog-message" class="confirm-message"></p>
+          <p id="delete-dialog-hint" class="confirm-hint">
+            Tindakan ini tidak dapat dibatalkan.
+          </p>
+          <div
+            id="delete-error"
+            class="form-alert confirm-error"
+            role="alert"
+            hidden
+          ></div>
+        </div>
+      </div>
+      <footer class="modal-footer confirm-footer">
+        <span class="modal-shortcut" aria-hidden="true">
+          <kbd>Esc</kbd> batal
+        </span>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="delete-cancel">
+            Batal
+          </button>
+          <button type="button" class="btn btn-danger" id="delete-confirm">
+            <svg class="icon" aria-hidden="true"><use href="#icon-trash" /></svg>
+            <span id="delete-confirm-label">Hapus item</span>
+          </button>
+        </div>
+      </footer>
+    </dialog>
+
+    <div id="toast-region" class="toast-region"></div>
 
     <script src="app.js"></script>
   </body>
