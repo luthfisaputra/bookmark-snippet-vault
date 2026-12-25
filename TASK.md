@@ -85,3 +85,41 @@
 - [x] Uji dirty guard serta regresi Task 2–5 (modal tambah/edit, daftar, filter, dialog hapus, toast, error handling)
 - [x] Uji tampilan dan interaksi pada tema terang/gelap serta mobile 390/320 tanpa overflow horizontal
 - [x] Pastikan route backend `/api/link-preview` aktif, tidak ada error JavaScript, lalu buat screenshot dan laporan QA
+
+---
+
+# V2: FONDASI & PRODUKTIVITAS
+
+> **Konteks & aturan kerja:**
+> - Produk v2 tetap **single-user lokal** (tanpa login/auth, tanpa sync antar perangkat, tanpa browser extension penuh).
+> - Dikerjakan **bertahap: fondasi dulu, baru produktivitas**. Kerjakan **1 task per sesi/prompt**, jelaskan cara mengujinya, lalu tunggu konfirmasi sebelum lanjut.
+> - Komunikasi dalam bahasa Indonesia.
+> - Peta besar v2: Tahap 0–1 (fondasi, dirinci di bawah) → Tahap 2 (modularisasi frontend) → Tahap 3 (produktivitas: favorit, arsip, trash UI, sort/paginasi, manajemen tag, export/import, highlight snippet, catatan bookmark) → Tahap 4 (PWA, bookmarklet, shortcut keyboard, opsional full-text search, QA).
+> - **Keputusan yang sudah disepakati:**
+>   - Tool migrasi database: **`node-pg-migrate`** di `backend/migrations/`.
+>   - `DELETE /api/items/:id` memakai **soft delete** (pindah ke trash), tersedia restore dan hapus permanen via `?permanent=true`.
+> - Perubahan API di Tahap 1 harus **backward-compatible** dengan frontend v1; fitur baru baru dikonsumsi UI di Tahap 3.
+
+## Tahap 0: Rapikan Cara Jalan
+- [x] **0.1 Satu origin** — Mount `frontend/` lewat `express.static` di `backend/src/server.js`; ubah `API_BASE_URL` di `frontend/app.js` dari `http://localhost:3000/api` menjadi `/api` (relatif). Hapus `cors()` terbuka, ganti opsional `CORS_ORIGIN` via env untuk mode dev `python3 -m http.server`. Pastikan route 404 JSON `/api/*` tetap berfungsi dan tidak tertimpa static.
+- [x] **0.2 Validasi config** — Modul config kecil yang gagal cepat dengan pesan jelas jika `PGHOST`/`PGDATABASE`/`PGUSER` kosong atau `PORT` tidak valid. Update README: cukup `cd backend && node src/server.js`, buka `http://localhost:3000`.
+- [x] **0.3 Docker Compose + env** — Buat `backend/Dockerfile` (node:22-alpine) dan `docker-compose.yml` berisi service `db` (Postgres + volume + healthcheck `pg_isready`) dan `backend` (`depends_on: condition: service_healthy`, menjalankan migrasi lalu server). Tambah `backend/.env.example`. Update README dengan alternatif `docker compose up`.
+
+## Tahap 1: Fondasi Data & Kualitas
+- [x] **1.1 Tooling migrasi** — Pasang `node-pg-migrate` di `backend/`; folder `backend/migrations/`; script npm `migrate:up`, `migrate:down`, `migrate:create`. Migrasi `001_baseline` menyamakan skema `init.sql` secara idempoten (`IF NOT EXISTS`) agar DB lama maupun baru aman. `init.sql` digantikan pointer ke migrasi; README diperbarui.
+- [x] **1.2 Skema baru** (migrasi `002`):
+  - `updated_at TIMESTAMPTZ NOT NULL` + trigger `BEFORE UPDATE`; backfill baris lama = `created_at`
+  - `favorite BOOLEAN NOT NULL DEFAULT false`
+  - `archived BOOLEAN NOT NULL DEFAULT false`
+  - `deleted_at TIMESTAMPTZ` (soft delete)
+  - `language VARCHAR(30)` (khusus snippet)
+  - Index GIN untuk `tags`, plus index `(deleted_at, created_at DESC)`
+- [x] **1.3 Perluasan API** (tetap kompatibel dengan frontend v1):
+  - `POST/PUT /api/items`: terima `favorite`, `archived`, `language` opsional; `PUT` tanpa field baru = nilai lama tidak berubah
+  - `GET /api/items`: filter `favorite=`, `archived=`, sortir `sort=newest|oldest|title|updated` (default `newest`), `limit`/`offset` opsional dengan total di header `X-Total-Count`; default sembunyikan item terhapus/terarsip
+  - Trash: `DELETE /api/items/:id` memindahkan ke sampah, `POST /api/items/:id/restore`, `DELETE /api/items/:id?permanent=true`, `GET /api/items?trashed=true`
+  - Tag: `GET /api/tags` (daftar + jumlah), `PUT /api/tags/:name` rename/merge, `DELETE /api/tags/:name` lepas dari semua item
+- [x] **1.4 Test & CI** — Pisahkan `app.js` (tanpa `listen`) dari `server.js`; pasang `node:test` + `supertest`, DB test terpisah, script `npm test` nyata (bukan placeholder). Cakupan: validasi/CRUD lama, field baru, filter/sort/paginasi, trash, endpoint tag, validasi & parser `link-preview` tanpa jaringan. Workflow GitHub Actions dengan service Postgres.
+- [x] **1.5 Dokumentasi** — Perbarui `SPEC.md` (skema + endpoint), README (cara migrasi, test, docker compose), dan deskripsi fitur.
+
+**Urutan pengerjaan:** 0.1 → 0.2 → 1.1 → 0.3 (compose butuh script migrasi) → 1.2 → 1.3 → 1.4 → 1.5.
