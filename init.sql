@@ -1,8 +1,8 @@
-CREATE TABLE IF NOT EXISTS vault_items (
-    id SERIAL PRIMARY KEY,
-    title VARCHAR(150) NOT NULL,
-    type VARCHAR(20) NOT NULL CHECK (type IN ('bookmark', 'snippet')),
-    content TEXT NOT NULL,
-    tags TEXT[] DEFAULT ARRAY[]::TEXT[],
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- File ini sudah digantikan oleh sistem migrasi database.
+-- Skema database dikelola melalui node-pg-migrate di folder backend/migrations/.
+--
+-- Jalankan dari folder backend:
+--   npm install
+--   npm run migrate:up
+--
+-- Migrasi baseline: backend/migrations/001_baseline.js
