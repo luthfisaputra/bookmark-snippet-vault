@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:3000/api';
+const API_BASE_URL = '/api';
 const API_ITEMS_URL = `${API_BASE_URL}/items`;
 const API_LINK_PREVIEW_URL = `${API_BASE_URL}/link-preview`;
 const THEME_STORAGE_KEY = 'vault-theme';
@@ -1396,7 +1396,7 @@ async function fetchItems() {
 
     if (error instanceof TypeError) {
       renderErrorState(
-        'Tidak dapat terhubung ke server. Pastikan backend berjalan di http://localhost:3000, lalu coba lagi.',
+        'Tidak dapat terhubung ke server. Pastikan backend berjalan, lalu coba lagi.',
       );
       return;
     }
