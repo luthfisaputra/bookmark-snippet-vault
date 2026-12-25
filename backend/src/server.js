@@ -3,6 +3,7 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const express = require('express');
 const itemsRouter = require('./routes/items');
+const linkPreviewRouter = require('./routes/linkPreview');
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
@@ -12,6 +13,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/items', itemsRouter);
+app.use('/api/link-preview', linkPreviewRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
