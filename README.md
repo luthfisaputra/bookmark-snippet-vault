@@ -1,70 +1,71 @@
 # Bookmark & Snippet Vault
 
-Aplikasi web lokal untuk menyimpan bookmark URL dan potongan kode.
+Aplikasi web lokal untuk menyimpan, mencari, dan mengelola bookmark serta potongan kode.
 
-## Persyaratan
+## Screenshot
 
-- Node.js dan npm
-- Docker
-- Browser modern
+<!-- Tambahkan screenshot aplikasi di sini. -->
 
-## Instalasi
+## Fitur
 
-1. Jalankan PostgreSQL:
+- Simpan bookmark dan snippet dengan tag.
+- Cari dan filter item.
+- Buka bookmark atau salin snippet.
+- Edit dan hapus item.
 
-```bash
-docker run --name postgres-dev \
-  -e POSTGRES_PASSWORD=postgres \
-  -e POSTGRES_DB=bookmark_vault \
-  -p 5432:5432 \
-  -d postgres
-```
+## Teknologi
+
+Node.js, Express, PostgreSQL, HTML, CSS, dan vanilla JavaScript.
+
+## Menjalankan secara lokal
+
+**Persyaratan:** Node.js, npm, Docker, dan Python 3.
+
+1. Dari direktori utama proyek, jalankan PostgreSQL:
+
+   ```bash
+   docker run --name postgres-dev \
+     -e POSTGRES_PASSWORD=postgres \
+     -e POSTGRES_DB=bookmark_vault \
+     -p 5432:5432 \
+     -d postgres
+   ```
 
 2. Buat tabel database:
 
-```bash
-docker cp init.sql postgres-dev:/tmp/init.sql
-docker exec -i postgres-dev psql -U postgres -d bookmark_vault -f /tmp/init.sql
-```
+   ```bash
+   docker cp init.sql postgres-dev:/tmp/init.sql
+   docker exec -i postgres-dev psql -U postgres -d bookmark_vault -f /tmp/init.sql
+   ```
 
-3. Install dependency backend:
+3. Buat file `backend/.env` dengan konfigurasi lokal berikut:
 
-```bash
-cd backend
-npm install
-```
+   ```dotenv
+   PORT=3000
+   PGHOST=localhost
+   PGPORT=5432
+   PGDATABASE=bookmark_vault
+   PGUSER=postgres
+   PGPASSWORD=postgres
+   ```
 
-Konfigurasi koneksi backend tersedia di `backend/.env`:
+4. Jalankan backend:
 
-```dotenv
-PORT=3000
-PGHOST=localhost
-PGPORT=5432
-PGDATABASE=bookmark_vault
-PGUSER=postgres
-PGPASSWORD=postgres
-```
+   ```bash
+   cd backend
+   npm install
+   node src/server.js
+   ```
 
-## Menjalankan
+5. Di terminal lain, dari direktori utama proyek, jalankan frontend:
 
-Terminal 1, jalankan backend:
+   ```bash
+   cd frontend
+   python3 -m http.server 4173
+   ```
 
-```bash
-cd backend
-node src/server.js
-```
+Buka `http://localhost:4173`. API berjalan di `http://localhost:3000`.
 
-Terminal 2, jalankan frontend:
+Periksa backend dengan `curl http://localhost:3000/api/health`.
 
-```bash
-cd frontend
-python3 -m http.server 4173
-```
-
-Buka `http://localhost:4173`. API tersedia di `http://localhost:3000`.
-
-Untuk memeriksa backend:
-
-```bash
-curl http://localhost:3000/api/health
-```
+> Aplikasi ini untuk penggunaan lokal satu pengguna dan tidak memiliki autentikasi. Jangan paparkan ke internet; kredensial di atas hanya untuk development lokal.
