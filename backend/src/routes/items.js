@@ -77,6 +77,39 @@ function parseOptionalFields(body) {
   return { value: result };
 }
 
+const PATCHABLE_FIELDS = ['favorite', 'archived', 'language', 'notes'];
+
+function parsePatchInput(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Request body must be a JSON object.' };
+  }
+
+  const keys = Object.keys(body);
+  if (keys.length === 0) {
+    return { error: 'At least one field is required.' };
+  }
+
+  const unknownFields = keys.filter(
+    (field) => !PATCHABLE_FIELDS.includes(field),
+  );
+  if (unknownFields.length > 0) {
+    return {
+      error: `Unknown field(s): ${unknownFields.join(', ')}.`,
+    };
+  }
+
+  const optional = parseOptionalFields(body);
+  if ('error' in optional) {
+    return optional;
+  }
+
+  if (Object.keys(optional.value).length === 0) {
+    return { error: 'At least one field is required.' };
+  }
+
+  return { value: optional.value };
+}
+
 function parseItemInput(body) {
   const { title, type, content, tags } = body ?? {};
 
@@ -393,6 +426,46 @@ router.put('/:id', async (req, res) => {
     return res.json(result.rows[0]);
   } catch (error) {
     console.error('Failed to update item:', error);
+    return res.status(500).json({ error: 'Failed to update item.' });
+  }
+});
+
+router.patch('/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(404).json({ error: 'Item not found.' });
+  }
+
+  const parsed = parsePatchInput(req.body);
+  if ('error' in parsed) {
+    return res.status(400).json({ error: parsed.error });
+  }
+
+  const fields = parsed.value;
+  const columns = Object.keys(fields);
+  const values = columns.map((column) => fields[column]);
+  values.push(id);
+
+  const assignments = columns
+    .map((column, index) => `${column} = $${index + 1}`)
+    .join(', ');
+
+  try {
+    const result = await pool.query(
+      `UPDATE vault_items
+       SET ${assignments}
+       WHERE id = $${values.length}
+       RETURNING *`,
+      values,
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Item not found.' });
+    }
+
+    return res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Failed to patch item:', error);
     return res.status(500).json({ error: 'Failed to update item.' });
   }
 });
