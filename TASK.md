@@ -165,4 +165,100 @@
 - [x] **2.4 Modul filter, sinkronisasi URL & metadata tag** — Pecah `js/filters.js` (pencarian + debounce, filter tipe, popover tag + pencarian tag, chip filter aktif, reset, sinkronisasi query URL, `popstate`) dan `js/tags.js` (`refreshTagMeta`, hitung `tagCounts`/`knownTags`, status loading/error). Karena `refreshTagMeta` memicu render opsi filter dan saran tag di form, hubungkan lewat callback/listener yang didaftarkan `main.js`. **Uji:** deep link URL (`q`, tipe, tag), back/forward browser, popover tag, chip, reset, state kosong hasil filter, dan `tags.js` tidak error saat endpoint gagal.
 - [x] **2.5 Modul form item, autofill judul & dialog hapus** — Pecah `js/item-form.js` (validasi field, tukar field URL/kode, input tag + chip + saran, mode tambah/edit, snapshot dirty guard + `#discard-prompt`, simpan dengan error inline/retry, `startEditingItem`), `js/title-autofill.js` (`getValidBookmarkUrl`, loading/error inline, pengabaian respons lama, tombol **"Ambil judul"** di mode edit), dan `js/delete-dialog.js` (dialog hapus, busy state, error inline, retry). Gunakan helper dari `js/dialogs.js`. **Uji:** regresi autofill judul, dirty guard, tambah/edit bookmark & snippet, validasi, error simpan, dialog hapus + Escape/Batal/retry.
 - [x] **2.6 Entrypoint akhir, cek sintaks & QA regresi penuh** — Rampingkan `js/main.js` sehingga hanya berisi import, wiring callback (`onTagSelect`, refresh tag, refresh daftar), dan pemanggilan `init*`; pastikan tidak ada duplikasi fungsi atau kode mati. Hapus `frontend/app.js` lama bila masih ada. Tambahkan daftar isi komentar di bagian atas `style.css` (opsional, tidak memecah file) dan script cek sintaks (`node --check js/*.js` via `frontend/package.json`) yang bisa dipanggil CI. Jalankan QA regresi menyeluruh seperti Tahap 5 sebelumnya (tema, preview, autofill, dirty guard, filter/URL, modal, hapus, toast, error state, mobile 390/320 tanpa overflow, 0 error JavaScript, route `/api/*` 404 JSON tetap aman).
+
+## Tahap 3: Fitur Produktivitas
+
+> **Konteks & aturan kerja:**
+> - Tetap single-user lokal, Vanilla JS ES module, tanpa bundler; semua UI baru mengikuti pola modul yang ada (`dom.js`, `state.js`, `api.js`, `init*()` di `main.js`).
+> - Semua fitur baru harus punya teks bahasa Indonesia yang konsisten, aksesibel (aria-label/fokus/Escape), dan berfungsi di tema terang/gelap serta mobile 320/390 tanpa overflow.
+> - Setiap task backend wajib menambah/memperbarui test `node:test`; setiap task frontend wajib lolos `cd frontend && npm run check` dan dicek manual/Playwright.
+> - Kerjakan **1 task per sesi**, jelaskan cara menguji, lalu tunggu konfirmasi.
+> - **Keputusan yang sudah disepakati:** syntax highlight snippet memakai highlighter ringan sendiri di `frontend/js/highlight.js` (tanpa dependency, escape aman, bahasa umum + fallback teks polos).
+> - **Urutan pengerjaan:** 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 → 3.13 → 3.14 → 3.15 → 3.16.
+
+### 3A. Backend pendukung
+- [ ] **3.1 Catatan bookmark — migrasi, API & test**
+  - **File:** `backend/migrations/003_catatan_bookmark.js` (baru), `backend/src/routes/items.js`, `backend/test/notes.test.js` (baru).
+  - **Detail:** tambah kolom `notes TEXT NULL`; `POST /api/items` dan `PUT /api/items/:id` menerima `notes` opsional (string, trim, maks. 1000 karakter, string kosong/`null` → `NULL`; `PUT` tanpa `notes` mempertahankan nilai lama); field `notes` selalu ada di respons; validasi tipe salah/terlalu panjang → `400`.
+  - **Uji:** `cd backend && npm test` (kasus POST isi/kosong, PUT ubah/pertahankan/kosongkan, batas 1000 karakter, tipe tidak valid).
+
+- [ ] **3.2 Endpoint PATCH parsial item**
+  - **File:** `backend/src/routes/items.js`, `backend/test/patch-item.test.js` (baru).
+  - **Detail:** tambah `PATCH /api/items/:id` untuk subset field `{ favorite, archived, language, notes }`; minimal satu field, field tak dikenal ditolak `400`, validasi tipe sama seperti POST/PUT, hanya kolom yang dikirim yang diubah; `404` untuk ID invalid/tidak ada; `updated_at` ikut terisi via trigger. Dipakai tombol cepat favorit/arsip di kartu.
+  - **Uji:** `npm test` (patch satu/beberapa field, field kosong/tak dikenal `400`, `404`, nilai lama lain tidak berubah).
+
+- [ ] **3.3 Endpoint Export/Import backup JSON**
+  - **File:** `backend/src/routes/backup.js` (baru), `backend/src/app.js`, `backend/test/backup.test.js` (baru).
+  - **Detail:** mount `/api/backup`. `GET /api/backup/export` → `{ version: 1, exportedAt, items: [...] }` berisi semua item (termasuk arsip/sampah, kolom lengkap, urut `id ASC`). `POST /api/backup/import` menerima `{ mode: 'merge' | 'replace', items: [...] }`: validasi seluruh item lebih dulu (gagal → `400`, tidak ada perubahan), jalankan dalam transaksi; `replace` menghapus semua lalu insert, `merge` menambah semua item (tanpa dedupe); `id` diabaikan, `created_at`/`updated_at`/`deleted_at` dipertahankan bila valid; respons `{ mode, imported }`. Naikkan limit body JSON di `app.js` menjadi `2mb` agar backup besar tidak kena `413`.
+  - **Uji:** `npm test` (export lengkap, replace, merge, payload invalid tidak mengubah DB, `mode` invalid `400`).
+
+### 3B. Plumbing frontend
+- [ ] **3.4 Perluas wrapper API frontend & pakai `GET /api/tags`**
+  - **File:** `frontend/js/api.js`, `frontend/js/items.js`, `frontend/js/tags.js`.
+  - **Detail:** `fetchItems(filters, { signal })` menerima `search`, `type`, `tag`, `view` (dipetakan ke `favorite`/`archived`/`trashed`), `sort`, `limit`, `offset` dan mengembalikan `{ items, total }` (total dari header `X-Total-Count`, fallback `items.length`); update pemanggil di `items.js`. Tambah `patchItem`, `restoreItem`, `fetchTags`, `renameTag`, `removeTag`, `exportBackup`, `importBackup`; ubah `deleteItem(id, { permanent = false } = {})` untuk menambahkan `?permanent=true` saat perlu. `tags.js` ambil metadata dari `GET /api/tags` (konversi `{name,count}` → `{tag,count}`) alih-alih mengambil semua item.
+  - **Uji:** `npm run check`, aplikasi lama tetap berjalan, popover tag & saran tag di form tetap muncul, `deleteItem(id)` lama tetap soft delete.
+
+### 3C. Form, kartu & highlight
+- [ ] **3.5 Form: catatan untuk bookmark**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/style.css`.
+  - **Detail:** tambah field `#field-notes` berisi `textarea#item-notes` (maks. 1000 karakter, petunjuk opsional) yang hanya tampil untuk tipe bookmark; isi dari `item.notes` saat edit; `resetFormState` mengosongkannya; masukkan `notes` ke `getFormSnapshot()` (dirty guard) dan payload simpan (`null` bila kosong untuk bookmark).
+  - **Uji:** tambah/edit bookmark dengan catatan, catatan tampil lagi saat edit, toggle tipe mengosongkan/menyembunyikan dengan benar, dirty guard mendeteksi perubahan catatan.
+
+- [ ] **3.6 Form: bahasa untuk snippet**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/style.css`.
+  - **Detail:** tambah field `#field-language` (`input#item-language` maks. 30 karakter + `datalist` saran: javascript, typescript, json, html, css, sql, python, bash) yang hanya tampil untuk snippet; isi dari `item.language` saat edit; masukkan ke snapshot dirty guard dan payload (`null` bila kosong; saat tipe bookmark dikirim `null` agar bahasa snippet lama tidak tertinggal).
+  - **Uji:** tambah/edit snippet dengan/tanpa bahasa, nilai tersimpan dan tampil lagi saat edit, maks. 30 karakter, dirty guard mendeteksi perubahan bahasa.
+
+- [ ] **3.7 Kartu: tampilkan catatan bookmark & badge bahasa snippet**
+  - **File:** `frontend/js/items.js`, `frontend/style.css`.
+  - **Detail:** pada kartu bookmark, tampilkan paragraf `p.item-notes` (teks via `textContent`, `white-space: pre-wrap`) bila `item.notes` terisi. Pada meta kartu snippet, tampilkan badge `.item-language` bila `item.language` terisi.
+  - **Uji:** catatan multi-baris tampil aman (termasuk input berisi HTML), badge bahasa tampil di terang/gelap, kartu tanpa nilai tidak menambah elemen kosong.
+
+- [ ] **3.8 Syntax highlight snippet**
+  - **File:** `frontend/js/highlight.js` (baru), `frontend/js/items.js`, `frontend/style.css`.
+  - **Detail:** buat highlighter ringan tanpa dependency untuk bahasa umum (`js`, `ts`, `json`, `html`, `css`, `sql`, `python`, `bash`) yang meng-escape teks (tanpa `innerHTML` dari data mentah) dan membungkus token dengan `<span class="tok-...">`; fallback teks polos untuk bahasa kosong/tidak dikenal. `createSnippetContent(content, language)` memakai hasil highlight untuk tampilan, tetapi tombol Copy tetap menyalin `content` mentah. Fitur collapse/expand tetap bekerja. Tambah token warna terang/gelap di CSS.
+  - **Uji:** snippet tiap bahasa ter-highlight, kode berisi `<script>alert(1)</script>` tampil sebagai teks, copy tetap persis sama, bahasa tidak dikenal tetap terbaca.
+
+### 3D. Tampilan, aksi item, sort & paginasi
+- [ ] **3.9 Toolbar tampilan daftar: Aktif / Favorit / Arsip / Sampah**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/filters.js`, `frontend/js/api.js`, `frontend/js/items.js`, `frontend/style.css`.
+  - **Detail:** tambah segmented `view-filter` (nilai `active`, `favorites`, `archived`, `trash`) di area toolbar/daftar; simpan di `state.filters.view` dan URL `?view=` (default `active`, tidak ditulis ke URL); `syncUrl`/`readFiltersFromUrl`/`resetFilters` menanganinya; `api.js` memetakan view ke query yang ada; `renderEmptyState` menampilkan pesan/ikon berbeda per view (mis. "Belum ada item favorit", "Arsip masih kosong", "Sampah kosong") dan tidak menampilkan "Tambah item pertama" di view arsip/sampah.
+  - **Uji:** pindah tab mengubah query API, deep link `?view=archived`/`?view=trash` bekerja, back/forward browser benar, reset mengembalikan ke view aktif, state kosong tiap view sesuai.
+
+- [ ] **3.10 Aksi cepat kartu: favorit & arsip**
+  - **File:** `frontend/index.html`, `frontend/js/items.js`, `frontend/style.css`.
+  - **Detail:** tambah symbol `icon-star` dan `icon-archive` di sprite. Di kartu view aktif/favorit/arsip tampilkan tombol ikon bintang (`aria-pressed`, label "Tandai favorit"/"Hapus dari favorit") dan tombol arsip ("Arsipkan"); di view arsip tombol arsip berubah menjadi "Kembalikan dari arsip" (pakai `patchItem`). Saat sukses: toast, `fetchItems()` ulang, `refreshTagMeta()` (impor dari `tags.js`), fokus kembali ke heading bila kartu hilang dari daftar; saat gagal: toast error dan status tombol kembali. Tombol dinonaktifkan selama request.
+  - **Uji:** favorit/unfavorite bertahan setelah reload, arsip hilang dari view aktif dan muncul di view arsip + bisa dikembalikan, error jaringan menampilkan toast tanpa merusak daftar.
+
+- [ ] **3.11 Sampah: pulihkan, hapus permanen & perbarui dialog hapus**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/items.js`, `frontend/js/delete-dialog.js`, `frontend/style.css`.
+  - **Detail:** di view sampah kartu hanya menampilkan aksi "Pulihkan" (panggil `restoreItem`, toast "Item dipulihkan dari sampah.", refresh daftar & tag) dan "Hapus permanen" (buka dialog hapus mode permanen → `deleteItem(id, { permanent: true })`), tanpa Edit/Favorit/Arsip. Dialog hapus punya dua mode: hapus biasa → judul "Pindahkan ke sampah?", pesan item akan dipindahkan, hint "Item masih bisa dipulihkan dari Sampah.", label tombol "Pindahkan ke sampah", sukses toast "Item dipindahkan ke sampah."; permanen → teks "akan dihapus permanen", hint "Tindakan ini tidak dapat dibatalkan.", label "Hapus permanen", toast "Item dihapus permanen.". Error inline/retry/Escape/Batal tetap seperti sebelumnya.
+  - **Uji:** hapus item dari daftar aktif muncul di sampah, pulihkan kembali ke aktif, hapus permanen hilang total, teks dialog & toast sesuai mode, Escape/Batal/error/retry tetap lulus.
+
+- [ ] **3.12 Sortir daftar**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/filters.js`, `frontend/js/api.js`, `frontend/style.css`.
+  - **Detail:** tambah `select#sort-filter` di toolbar dengan opsi `newest` (Terbaru), `oldest` (Terlama), `title` (Judul A–Z), `updated` (Terakhir diperbarui); simpan di `state.filters.sort` dan URL `?sort=` (default `newest`); `api.fetchItems` mengirim `sort`; `resetFilters` mengembalikan ke `newest`; label aksesibel untuk select.
+  - **Uji:** tiap opsi mengubah urutan dari API, deep link `?sort=title` bekerja, reset mereset sort, tetap sinkron saat filter lain berubah.
+
+- [ ] **3.13 Paginasi "Muat lebih banyak"**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/api.js`, `frontend/js/items.js`, `frontend/js/filters.js`, `frontend/style.css`.
+  - **Detail:** tambah kontainer + tombol `#load-more` setelah `#items-list`; batas awal 20 item (`limit=20`, `offset` bertambah); `fetchItems({ append = false })`: mode awal mengganti daftar, mode append menambah kartu tanpa menghapus daftar lama dan menampilkan status loading tombol ("Memuat…"); status daftar menjadi "Menampilkan X dari Y item" memakai `total` dari header `X-Total-Count`; tombol tampil hanya jika `items.length < total`; error append ditampilkan inline/toast tanpa menghilangkan item yang sudah tampil; perubahan filter/view/sort selalu reset ke halaman pertama; daftar kosong tetap memakai state block yang ada.
+  - **Uji:** dengan >20 item, klik Muat lebih banyak menambah item dan tombol hilang saat habis, status jumlah benar, ganti filter mereset paginasi, error saat load more tidak menghapus daftar.
+
+### 3E. Manajemen tag & backup
+- [ ] **3.14 Dialog manajemen tag (rename/merge & hapus)**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/tag-manager.js` (baru), `frontend/js/filters.js`, `frontend/js/tags.js`, `frontend/js/main.js`, `frontend/style.css`.
+  - **Detail:** tambah tombol "Kelola tag" di footer popover tag yang membuka dialog `#tag-manager-dialog`; daftar tag diambil dari `state.tagCounts` (sumber `/api/tags`) dengan jumlah item; tiap baris punya aksi rename (input inline + simpan/batal, nama baru sama dengan tag lain = merge, validasi kosong/koma, error inline) dan hapus (konfirmasi inline di baris, bukan `window.confirm`); panggil `renameTag`/`removeTag`, tampilkan busy state, toast sukses/gagal, `refreshTagMeta()`, `fetchItems()`, dan sesuaikan `state.filters.tag` bila tag aktif di-rename/dihapus; dialog aksesibel (focus trap, Escape, klik backdrop, fokus kembali ke tombol pembuka).
+  - **Uji:** rename tag memperbarui semua kartu & chip filter, rename ke nama tag yang ada menggabungkan tanpa duplikat, hapus tag melepas dari kartu, error inline saat gagal, keyboard/Escape/backdrop bekerja, mobile 320 tanpa overflow.
+
+- [ ] **3.15 UI Export/Import JSON**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/backup.js` (baru), `frontend/js/main.js`, `frontend/style.css`.
+  - **Detail:** tambah tombol "Ekspor" dan "Impor" di header (label jelas/aria-label, ikon baru di sprite); Ekspor memanggil `exportBackup()`, unduh file `vault-backup-YYYYMMDD.json` via Blob + `<a download>`, toast sukses. Impor membuka dialog `#import-dialog` dengan file input JSON, pilihan mode `merge`/`replace` (default `merge`, ada peringatan bahwa `replace` menghapus semua data lama), tampilkan error inline untuk file bukan JSON/format salah/error server, nonaktifkan tombol saat proses, setelah sukses toast jumlah item dan refresh daftar + metadata tag + fokus heading; dialog mendukung Escape/backdrop/focus trap dan reset saat ditutup.
+  - **Uji:** hasil ekspor bisa diimpor ulang (mode replace memulihkan data), mode merge menambah item, file invalid menampilkan error tanpa mengubah data, tombol/escape/fokus benar, mobile 320 tanpa overflow.
+
+### 3F. QA & dokumentasi
+- [ ] **3.16 QA menyeluruh & dokumentasi Tahap 3**
+  - **File:** `SPEC.md`, `README.md`, `TASK.md`, `QA-REPORT-V2.md` (baru).
+  - **Detail:** perbarui `SPEC.md` (kolom `notes`, endpoint `PATCH /api/items/:id`, endpoint `/api/backup/*`, perilaku soft delete vs hapus permanen, fitur frontend baru); `README.md` (cara backup/import, ringkasan fitur); centang task Tahap 3 di `TASK.md` setelah lulus; tulis laporan QA (`QA-REPORT-V2.md`) berisi hasil skenario Playwright/manual: favorit, arsip, sampah/restore/permanent, sort, pagination, catatan & bahasa, highlight, manajemen tag, export/import, tema terang/gelap, mobile 390/320, regresi alur v1, 0 error JavaScript, `npm test` dan `npm run check` lulus.
+  - **Uji:** seluruh test backend lulus, `frontend npm run check` lulus, live smoke test via Express tanpa error console.
 /
