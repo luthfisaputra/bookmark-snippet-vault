@@ -220,27 +220,27 @@
   - **Uji:** snippet tiap bahasa ter-highlight, kode berisi `<script>alert(1)</script>` tampil sebagai teks, copy tetap persis sama, bahasa tidak dikenal tetap terbaca.
 
 ### 3D. Tampilan, aksi item, sort & paginasi
-- [ ] **3.9 Toolbar tampilan daftar: Aktif / Favorit / Arsip / Sampah**
+- [x] **3.9 Toolbar tampilan daftar: Aktif / Favorit / Arsip / Sampah**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/filters.js`, `frontend/js/api.js`, `frontend/js/items.js`, `frontend/style.css`.
   - **Detail:** tambah segmented `view-filter` (nilai `active`, `favorites`, `archived`, `trash`) di area toolbar/daftar; simpan di `state.filters.view` dan URL `?view=` (default `active`, tidak ditulis ke URL); `syncUrl`/`readFiltersFromUrl`/`resetFilters` menanganinya; `api.js` memetakan view ke query yang ada; `renderEmptyState` menampilkan pesan/ikon berbeda per view (mis. "Belum ada item favorit", "Arsip masih kosong", "Sampah kosong") dan tidak menampilkan "Tambah item pertama" di view arsip/sampah.
   - **Uji:** pindah tab mengubah query API, deep link `?view=archived`/`?view=trash` bekerja, back/forward browser benar, reset mengembalikan ke view aktif, state kosong tiap view sesuai.
 
-- [ ] **3.10 Aksi cepat kartu: favorit & arsip**
+- [x] **3.10 Aksi cepat kartu: favorit & arsip**
   - **File:** `frontend/index.html`, `frontend/js/items.js`, `frontend/style.css`.
   - **Detail:** tambah symbol `icon-star` dan `icon-archive` di sprite. Di kartu view aktif/favorit/arsip tampilkan tombol ikon bintang (`aria-pressed`, label "Tandai favorit"/"Hapus dari favorit") dan tombol arsip ("Arsipkan"); di view arsip tombol arsip berubah menjadi "Kembalikan dari arsip" (pakai `patchItem`). Saat sukses: toast, `fetchItems()` ulang, `refreshTagMeta()` (impor dari `tags.js`), fokus kembali ke heading bila kartu hilang dari daftar; saat gagal: toast error dan status tombol kembali. Tombol dinonaktifkan selama request.
   - **Uji:** favorit/unfavorite bertahan setelah reload, arsip hilang dari view aktif dan muncul di view arsip + bisa dikembalikan, error jaringan menampilkan toast tanpa merusak daftar.
 
-- [ ] **3.11 Sampah: pulihkan, hapus permanen & perbarui dialog hapus**
+- [x] **3.11 Sampah: pulihkan, hapus permanen & perbarui dialog hapus**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/items.js`, `frontend/js/delete-dialog.js`, `frontend/style.css`.
   - **Detail:** di view sampah kartu hanya menampilkan aksi "Pulihkan" (panggil `restoreItem`, toast "Item dipulihkan dari sampah.", refresh daftar & tag) dan "Hapus permanen" (buka dialog hapus mode permanen → `deleteItem(id, { permanent: true })`), tanpa Edit/Favorit/Arsip. Dialog hapus punya dua mode: hapus biasa → judul "Pindahkan ke sampah?", pesan item akan dipindahkan, hint "Item masih bisa dipulihkan dari Sampah.", label tombol "Pindahkan ke sampah", sukses toast "Item dipindahkan ke sampah."; permanen → teks "akan dihapus permanen", hint "Tindakan ini tidak dapat dibatalkan.", label "Hapus permanen", toast "Item dihapus permanen.". Error inline/retry/Escape/Batal tetap seperti sebelumnya.
   - **Uji:** hapus item dari daftar aktif muncul di sampah, pulihkan kembali ke aktif, hapus permanen hilang total, teks dialog & toast sesuai mode, Escape/Batal/error/retry tetap lulus.
 
-- [ ] **3.12 Sortir daftar**
+- [x] **3.12 Sortir daftar**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/filters.js`, `frontend/js/api.js`, `frontend/style.css`.
   - **Detail:** tambah `select#sort-filter` di toolbar dengan opsi `newest` (Terbaru), `oldest` (Terlama), `title` (Judul A–Z), `updated` (Terakhir diperbarui); simpan di `state.filters.sort` dan URL `?sort=` (default `newest`); `api.fetchItems` mengirim `sort`; `resetFilters` mengembalikan ke `newest`; label aksesibel untuk select.
   - **Uji:** tiap opsi mengubah urutan dari API, deep link `?sort=title` bekerja, reset mereset sort, tetap sinkron saat filter lain berubah.
 
-- [ ] **3.13 Paginasi "Muat lebih banyak"**
+- [x] **3.13 Paginasi "Muat lebih banyak"**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/state.js`, `frontend/js/api.js`, `frontend/js/items.js`, `frontend/js/filters.js`, `frontend/style.css`.
   - **Detail:** tambah kontainer + tombol `#load-more` setelah `#items-list`; batas awal 20 item (`limit=20`, `offset` bertambah); `fetchItems({ append = false })`: mode awal mengganti daftar, mode append menambah kartu tanpa menghapus daftar lama dan menampilkan status loading tombol ("Memuat…"); status daftar menjadi "Menampilkan X dari Y item" memakai `total` dari header `X-Total-Count`; tombol tampil hanya jika `items.length < total`; error append ditampilkan inline/toast tanpa menghilangkan item yang sudah tampil; perubahan filter/view/sort selalu reset ke halaman pertama; daftar kosong tetap memakai state block yang ada.
   - **Uji:** dengan >20 item, klik Muat lebih banyak menambah item dan tombol hilang saat habis, status jumlah benar, ganti filter mereset paginasi, error saat load more tidak menghapus daftar.
