@@ -177,44 +177,44 @@
 > - **Urutan pengerjaan:** 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9 → 3.10 → 3.11 → 3.12 → 3.13 → 3.14 → 3.15 → 3.16.
 
 ### 3A. Backend pendukung
-- [ ] **3.1 Catatan bookmark — migrasi, API & test**
+- [x] **3.1 Catatan bookmark — migrasi, API & test**
   - **File:** `backend/migrations/003_catatan_bookmark.js` (baru), `backend/src/routes/items.js`, `backend/test/notes.test.js` (baru).
   - **Detail:** tambah kolom `notes TEXT NULL`; `POST /api/items` dan `PUT /api/items/:id` menerima `notes` opsional (string, trim, maks. 1000 karakter, string kosong/`null` → `NULL`; `PUT` tanpa `notes` mempertahankan nilai lama); field `notes` selalu ada di respons; validasi tipe salah/terlalu panjang → `400`.
   - **Uji:** `cd backend && npm test` (kasus POST isi/kosong, PUT ubah/pertahankan/kosongkan, batas 1000 karakter, tipe tidak valid).
 
-- [ ] **3.2 Endpoint PATCH parsial item**
+- [x] **3.2 Endpoint PATCH parsial item**
   - **File:** `backend/src/routes/items.js`, `backend/test/patch-item.test.js` (baru).
   - **Detail:** tambah `PATCH /api/items/:id` untuk subset field `{ favorite, archived, language, notes }`; minimal satu field, field tak dikenal ditolak `400`, validasi tipe sama seperti POST/PUT, hanya kolom yang dikirim yang diubah; `404` untuk ID invalid/tidak ada; `updated_at` ikut terisi via trigger. Dipakai tombol cepat favorit/arsip di kartu.
   - **Uji:** `npm test` (patch satu/beberapa field, field kosong/tak dikenal `400`, `404`, nilai lama lain tidak berubah).
 
-- [ ] **3.3 Endpoint Export/Import backup JSON**
+- [x] **3.3 Endpoint Export/Import backup JSON**
   - **File:** `backend/src/routes/backup.js` (baru), `backend/src/app.js`, `backend/test/backup.test.js` (baru).
   - **Detail:** mount `/api/backup`. `GET /api/backup/export` → `{ version: 1, exportedAt, items: [...] }` berisi semua item (termasuk arsip/sampah, kolom lengkap, urut `id ASC`). `POST /api/backup/import` menerima `{ mode: 'merge' | 'replace', items: [...] }`: validasi seluruh item lebih dulu (gagal → `400`, tidak ada perubahan), jalankan dalam transaksi; `replace` menghapus semua lalu insert, `merge` menambah semua item (tanpa dedupe); `id` diabaikan, `created_at`/`updated_at`/`deleted_at` dipertahankan bila valid; respons `{ mode, imported }`. Naikkan limit body JSON di `app.js` menjadi `2mb` agar backup besar tidak kena `413`.
   - **Uji:** `npm test` (export lengkap, replace, merge, payload invalid tidak mengubah DB, `mode` invalid `400`).
 
 ### 3B. Plumbing frontend
-- [ ] **3.4 Perluas wrapper API frontend & pakai `GET /api/tags`**
+- [x] **3.4 Perluas wrapper API frontend & pakai `GET /api/tags`**
   - **File:** `frontend/js/api.js`, `frontend/js/items.js`, `frontend/js/tags.js`.
   - **Detail:** `fetchItems(filters, { signal })` menerima `search`, `type`, `tag`, `view` (dipetakan ke `favorite`/`archived`/`trashed`), `sort`, `limit`, `offset` dan mengembalikan `{ items, total }` (total dari header `X-Total-Count`, fallback `items.length`); update pemanggil di `items.js`. Tambah `patchItem`, `restoreItem`, `fetchTags`, `renameTag`, `removeTag`, `exportBackup`, `importBackup`; ubah `deleteItem(id, { permanent = false } = {})` untuk menambahkan `?permanent=true` saat perlu. `tags.js` ambil metadata dari `GET /api/tags` (konversi `{name,count}` → `{tag,count}`) alih-alih mengambil semua item.
   - **Uji:** `npm run check`, aplikasi lama tetap berjalan, popover tag & saran tag di form tetap muncul, `deleteItem(id)` lama tetap soft delete.
 
 ### 3C. Form, kartu & highlight
-- [ ] **3.5 Form: catatan untuk bookmark**
+- [x] **3.5 Form: catatan untuk bookmark**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/style.css`.
   - **Detail:** tambah field `#field-notes` berisi `textarea#item-notes` (maks. 1000 karakter, petunjuk opsional) yang hanya tampil untuk tipe bookmark; isi dari `item.notes` saat edit; `resetFormState` mengosongkannya; masukkan `notes` ke `getFormSnapshot()` (dirty guard) dan payload simpan (`null` bila kosong untuk bookmark).
   - **Uji:** tambah/edit bookmark dengan catatan, catatan tampil lagi saat edit, toggle tipe mengosongkan/menyembunyikan dengan benar, dirty guard mendeteksi perubahan catatan.
 
-- [ ] **3.6 Form: bahasa untuk snippet**
+- [x] **3.6 Form: bahasa untuk snippet**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/style.css`.
   - **Detail:** tambah field `#field-language` (`input#item-language` maks. 30 karakter + `datalist` saran: javascript, typescript, json, html, css, sql, python, bash) yang hanya tampil untuk snippet; isi dari `item.language` saat edit; masukkan ke snapshot dirty guard dan payload (`null` bila kosong; saat tipe bookmark dikirim `null` agar bahasa snippet lama tidak tertinggal).
   - **Uji:** tambah/edit snippet dengan/tanpa bahasa, nilai tersimpan dan tampil lagi saat edit, maks. 30 karakter, dirty guard mendeteksi perubahan bahasa.
 
-- [ ] **3.7 Kartu: tampilkan catatan bookmark & badge bahasa snippet**
+- [x] **3.7 Kartu: tampilkan catatan bookmark & badge bahasa snippet**
   - **File:** `frontend/js/items.js`, `frontend/style.css`.
   - **Detail:** pada kartu bookmark, tampilkan paragraf `p.item-notes` (teks via `textContent`, `white-space: pre-wrap`) bila `item.notes` terisi. Pada meta kartu snippet, tampilkan badge `.item-language` bila `item.language` terisi.
   - **Uji:** catatan multi-baris tampil aman (termasuk input berisi HTML), badge bahasa tampil di terang/gelap, kartu tanpa nilai tidak menambah elemen kosong.
 
-- [ ] **3.8 Syntax highlight snippet**
+- [x] **3.8 Syntax highlight snippet**
   - **File:** `frontend/js/highlight.js` (baru), `frontend/js/items.js`, `frontend/style.css`.
   - **Detail:** buat highlighter ringan tanpa dependency untuk bahasa umum (`js`, `ts`, `json`, `html`, `css`, `sql`, `python`, `bash`) yang meng-escape teks (tanpa `innerHTML` dari data mentah) dan membungkus token dengan `<span class="tok-...">`; fallback teks polos untuk bahasa kosong/tidak dikenal. `createSnippetContent(content, language)` memakai hasil highlight untuk tampilan, tetapi tombol Copy tetap menyalin `content` mentah. Fitur collapse/expand tetap bekerja. Tambah token warna terang/gelap di CSS.
   - **Uji:** snippet tiap bahasa ter-highlight, kode berisi `<script>alert(1)</script>` tampil sebagai teks, copy tetap persis sama, bahasa tidak dikenal tetap terbaca.
