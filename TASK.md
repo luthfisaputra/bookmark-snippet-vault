@@ -246,18 +246,18 @@
   - **Uji:** dengan >20 item, klik Muat lebih banyak menambah item dan tombol hilang saat habis, status jumlah benar, ganti filter mereset paginasi, error saat load more tidak menghapus daftar.
 
 ### 3E. Manajemen tag & backup
-- [ ] **3.14 Dialog manajemen tag (rename/merge & hapus)**
+- [x] **3.14 Dialog manajemen tag (rename/merge & hapus)**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/tag-manager.js` (baru), `frontend/js/filters.js`, `frontend/js/tags.js`, `frontend/js/main.js`, `frontend/style.css`.
   - **Detail:** tambah tombol "Kelola tag" di footer popover tag yang membuka dialog `#tag-manager-dialog`; daftar tag diambil dari `state.tagCounts` (sumber `/api/tags`) dengan jumlah item; tiap baris punya aksi rename (input inline + simpan/batal, nama baru sama dengan tag lain = merge, validasi kosong/koma, error inline) dan hapus (konfirmasi inline di baris, bukan `window.confirm`); panggil `renameTag`/`removeTag`, tampilkan busy state, toast sukses/gagal, `refreshTagMeta()`, `fetchItems()`, dan sesuaikan `state.filters.tag` bila tag aktif di-rename/dihapus; dialog aksesibel (focus trap, Escape, klik backdrop, fokus kembali ke tombol pembuka).
   - **Uji:** rename tag memperbarui semua kartu & chip filter, rename ke nama tag yang ada menggabungkan tanpa duplikat, hapus tag melepas dari kartu, error inline saat gagal, keyboard/Escape/backdrop bekerja, mobile 320 tanpa overflow.
 
-- [ ] **3.15 UI Export/Import JSON**
+- [x] **3.15 UI Export/Import JSON**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/backup.js` (baru), `frontend/js/main.js`, `frontend/style.css`.
   - **Detail:** tambah tombol "Ekspor" dan "Impor" di header (label jelas/aria-label, ikon baru di sprite); Ekspor memanggil `exportBackup()`, unduh file `vault-backup-YYYYMMDD.json` via Blob + `<a download>`, toast sukses. Impor membuka dialog `#import-dialog` dengan file input JSON, pilihan mode `merge`/`replace` (default `merge`, ada peringatan bahwa `replace` menghapus semua data lama), tampilkan error inline untuk file bukan JSON/format salah/error server, nonaktifkan tombol saat proses, setelah sukses toast jumlah item dan refresh daftar + metadata tag + fokus heading; dialog mendukung Escape/backdrop/focus trap dan reset saat ditutup.
   - **Uji:** hasil ekspor bisa diimpor ulang (mode replace memulihkan data), mode merge menambah item, file invalid menampilkan error tanpa mengubah data, tombol/escape/fokus benar, mobile 320 tanpa overflow.
 
 ### 3F. QA & dokumentasi
-- [ ] **3.16 QA menyeluruh & dokumentasi Tahap 3**
+- [x] **3.16 QA menyeluruh & dokumentasi Tahap 3**
   - **File:** `SPEC.md`, `README.md`, `TASK.md`, `QA-REPORT-V2.md` (baru).
   - **Detail:** perbarui `SPEC.md` (kolom `notes`, endpoint `PATCH /api/items/:id`, endpoint `/api/backup/*`, perilaku soft delete vs hapus permanen, fitur frontend baru); `README.md` (cara backup/import, ringkasan fitur); centang task Tahap 3 di `TASK.md` setelah lulus; tulis laporan QA (`QA-REPORT-V2.md`) berisi hasil skenario Playwright/manual: favorit, arsip, sampah/restore/permanent, sort, pagination, catatan & bahasa, highlight, manajemen tag, export/import, tema terang/gelap, mobile 390/320, regresi alur v1, 0 error JavaScript, `npm test` dan `npm run check` lulus.
   - **Uji:** seluruh test backend lulus, `frontend npm run check` lulus, live smoke test via Express tanpa error console.

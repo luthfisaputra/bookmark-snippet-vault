@@ -8,14 +8,27 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 ## Fitur
 
-- Simpan bookmark dan snippet dengan tag, bahasa snippet, favorit, dan status arsip (fondasi API v2).
+### Fitur Tahap 3 (V2)
+
+- **Tampilan daftar:** segmented **Aktif / Favorit / Arsip / Sampah** dengan state kosong berbeda per tampilan dan sinkronisasi URL (`?view=`).
+- **Aksi cepat:** tandai/hapus favorit dan arsipkan/kembalikan item langsung dari kartu (`PATCH /api/items/:id`) dengan toast dan status tombol yang jelas.
+- **Sampah & hapus permanen:** hapus biasa memindahkan item ke Sampah (soft delete); item di Sampah dapat **Pulihkan** atau **Hapus permanen** dengan dialog konfirmasi khusus.
+- **Sortir & paginasi:** Terbaru, Terlama, Judul A–Z, Terakhir diperbarui; halaman awal 20 item dengan tombol **Muat lebih banyak** dan status "Menampilkan X dari Y item".
+- **Catatan bookmark & bahasa snippet:** catatan multi-baris khusus bookmark (maks. 1000 karakter), bahasa snippet (maks. 30 karakter) tampil sebagai badge.
+- **Syntax highlight snippet:** highlighter ringan tanpa dependency untuk JavaScript, TypeScript, JSON, HTML, CSS, SQL, Python, Bash, dan fallback teks polos; tombol Copy tetap menyalin kode mentah.
+- **Manajemen tag:** dialog **Kelola tag** untuk ganti nama, merge ke tag yang sudah ada, dan melepas tag dari semua item dengan konfirmasi inline.
+- **Export/import backup JSON:** unduh seluruh data ke `vault-backup-YYYYMMDD.json`, lalu impor kembali dengan mode **Gabungkan** (`merge`) atau **Ganti semua** (`replace`).
+
+### Fitur sebelumnya
+
+- Simpan bookmark dan snippet dengan tag, favorit, dan status arsip.
 - Cari berdasarkan judul/isi/tag, filter tipe/tag, dengan toolbar filter yang tersinkron ke URL.
 - Tombol *Copy* sekali klik untuk snippet dan tombol buka link untuk bookmark.
 - Preview bookmark: chip platform sumber, thumbnail video rasio 16:9 (YouTube/Vimeo/Dailymotion), dan fallback panel platform.
 - Judul bookmark terisi otomatis dari metadata link (tanpa menimpa ketikan manual; mode edit menyediakan aksi **Ambil judul**).
 - Modal tambah/edit, dialog hapus kustom, toast terpusat, dirty guard saat form belum disimpan, dan fokus yang aksesibel.
-- Tema **Ikuti sistem / Terang / Gelap** tersimpan di `localStorage` tanpa flash saat halaman dimuat.
-- API v2 mendukung filter favorit/arsip, sortir, paginasi (`X-Total-Count`), manajemen tag, soft delete/trash, restore, dan hapus permanen.
+- Tema **Ikuti sistem / Terang / Gelap** tersimpan di `localStorage` tanpa flash saat halaman dimuat, responsif di mobile 320/390 tanpa overflow horizontal.
+- API v2 mendukung filter favorit/arsip, sortir, paginasi (`X-Total-Count`), manajemen tag, soft delete/trash, restore, hapus permanen, dan backup JSON.
 
 Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
 
@@ -104,6 +117,7 @@ Skema database dikelola dengan `node-pg-migrate` di folder `backend/migrations/`
 
 - `001_baseline` — membuat tabel `vault_items` secara idempoten (`IF NOT EXISTS`) agar aman untuk DB lama maupun baru.
 - `002_skema_baru` — menambahkan `updated_at` + trigger, `favorite`, `archived`, `deleted_at` (soft delete), `language`, index GIN `tags`, dan index `(deleted_at, created_at DESC)`.
+- `003_catatan_bookmark` — menambahkan kolom `notes` untuk catatan bookmark.
 
 ```bash
 cd backend
@@ -111,6 +125,33 @@ npm run migrate:up                      # jalankan migrasi yang belum diterapkan
 npm run migrate:down                    # batalkan migrasi terakhir
 npm run migrate:create -- nama_migrasi  # buat file migrasi baru
 ```
+
+## Backup & impor JSON
+
+Semua data (termasuk item arsip dan sampah) dapat dicadangkan lewat tombol **Ekspor** di header. Browser mengunduh file `vault-backup-YYYYMMDD.json` berformat:
+
+```json
+{
+  "version": 1,
+  "exportedAt": "2026-12-27T00:00:00.000Z",
+  "items": []
+}
+```
+
+Untuk memulihkan data, klik **Impor**, pilih file hasil ekspor, lalu pilih mode:
+
+- **Gabungkan (`merge`)** — menambahkan semua item dari file tanpa menghapus data lama dan tanpa dedupe. Cocok untuk menggabungkan cadangan dari perangkat/lama.
+- **Ganti semua (`replace`)** — menghapus seluruh data lama lebih dulu lalu memasukkan isi backup dalam satu transaksi. Ada peringatan di dialog karena tindakan ini tidak dapat dibatalkan.
+
+Validasi seluruh item dilakukan sebelum perubahan disimpan; file bukan JSON, format salah, atau item invalid menampilkan error di dialog tanpa mengubah database. Setelah sukses, daftar item dan metadata tag otomatis dimuat ulang.
+
+Ekspor juga bisa diambil langsung lewat API:
+
+```bash
+curl -s http://localhost:3000/api/backup/export -o vault-backup.json
+```
+
+Endpoint impor `POST /api/backup/import` menerima body `{ "mode": "merge" | "replace", "items": [...] }`. Dialog **Impor** di aplikasi otomatis membungkus daftar `items` dari file ekspor dengan `mode` yang dipilih; jika memanggil API langsung, kirim `items` beserta `mode` tersebut.
 
 ## Menjalankan test
 
@@ -121,6 +162,15 @@ npm test
 
 Script test memakai database terpisah `bookmark_vault_test` (tidak menyentuh database utama). Jika database test belum ada, script akan membuatnya lalu menjalankan migrasi secara otomatis; nama database dapat diubah lewat environment variable `TEST_PGDATABASE`. Pastikan user PostgreSQL yang dipakai punya izin membuat database (user `postgres` default memilikinya).
 
-Test memakai `node:test` + `supertest` dan mencakup CRUD/validasi, field baru, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, serta validasi dan parser `link-preview` tanpa jaringan. Workflow CI tersedia di `.github/workflows/ci.yml` dengan service PostgreSQL 16.
+Test memakai `node:test` + `supertest` dan mencakup CRUD/validasi, field baru, catatan bookmark, bahasa snippet, `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON, serta validasi dan parser `link-preview` tanpa jaringan. Workflow CI tersedia di `.github/workflows/ci.yml` dengan service PostgreSQL 16.
+
+Untuk memeriksa sintaks seluruh modul frontend:
+
+```bash
+cd frontend
+npm run check
+```
+
+Laporan QA menyeluruh Tahap 3 tersedia di [`QA-REPORT-V2.md`](QA-REPORT-V2.md).
 
 > Aplikasi ini untuk penggunaan lokal satu pengguna dan tidak memiliki autentikasi. Jangan paparkan ke internet; kredensial di atas hanya untuk development lokal.
