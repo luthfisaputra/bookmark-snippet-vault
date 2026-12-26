@@ -5,6 +5,8 @@ import {
   discardConfirm,
   discardPrompt,
   fieldCode,
+  fieldLanguage,
+  fieldNotes,
   fieldUrl,
   formError,
   itemCancel,
@@ -14,6 +16,8 @@ import {
   itemFormHeading,
   itemFormSubtitle,
   itemSubmit,
+  languageInput,
+  notesInput,
   openAddItemButton,
   tagChips,
   tagInput,
@@ -84,6 +88,10 @@ function syncTypeFields() {
   fieldCode.hidden = !isSnippet;
   urlInput.disabled = isSnippet;
   codeInput.disabled = !isSnippet;
+  fieldNotes.hidden = isSnippet;
+  notesInput.disabled = isSnippet;
+  fieldLanguage.hidden = !isSnippet;
+  languageInput.disabled = !isSnippet;
   state.activeType = type;
 }
 
@@ -96,6 +104,12 @@ function handleTypeChange() {
 
     if (previousInput.value.trim() && !nextInput.value.trim()) {
       nextInput.value = previousInput.value;
+    }
+
+    if (nextType === 'snippet') {
+      notesInput.value = '';
+    } else {
+      languageInput.value = '';
     }
 
     clearFieldError(urlInput, urlError);
@@ -166,11 +180,17 @@ function validateForm() {
     return null;
   }
 
+  const isSnippet = type === 'snippet';
+  const notes = isSnippet ? '' : notesInput.value.trim();
+  const language = isSnippet ? languageInput.value.trim() : '';
+
   return {
     title,
     type,
     content,
     tags: state.tags.join(', '),
+    notes: notes || null,
+    language: language || null,
   };
 }
 
@@ -290,6 +310,8 @@ function getFormSnapshot() {
     content,
     tags: state.tags,
     pendingTag: tagInput.value.trim(),
+    notes: notesInput.value,
+    language: languageInput.value,
   });
 }
 
@@ -337,7 +359,9 @@ function resetFormState() {
 
   itemForm.reset();
   urlInput.value = '';
+  notesInput.value = '';
   codeInput.value = '';
+  languageInput.value = '';
   tagInput.value = '';
 
   clearAllValidation();
@@ -387,6 +411,9 @@ export function startEditingItem(item) {
     codeInput.value = '';
   }
 
+  notesInput.value = typeof item.notes === 'string' ? item.notes : '';
+  languageInput.value =
+    typeof item.language === 'string' ? item.language : '';
   tagInput.value = '';
   syncTypeFields();
   hooks.onSyncTitleFetch?.();

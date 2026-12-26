@@ -468,6 +468,24 @@
             <p class="field-error" id="item-url-error" role="alert" hidden></p>
           </div>
 
+          <div class="form-field" id="field-notes">
+            <label for="item-notes">
+              Catatan <span class="label-optional">(opsional)</span>
+            </label>
+            <textarea
+              id="item-notes"
+              name="notes"
+              class="notes-input"
+              rows="3"
+              maxlength="1000"
+              placeholder="Tambahkan catatan pribadi tentang bookmark ini…"
+              aria-describedby="item-notes-hint"
+            ></textarea>
+            <p class="field-hint" id="item-notes-hint">
+              Maksimal 1000 karakter.
+            </p>
+          </div>
+
           <div class="form-field" id="field-code" hidden>
             <label for="item-code">Kode</label>
             <textarea
@@ -482,6 +500,37 @@
               aria-describedby="item-code-error"
             ></textarea>
             <p class="field-error" id="item-code-error" role="alert" hidden></p>
+          </div>
+
+          <div class="form-field" id="field-language" hidden>
+            <label for="item-language">
+              Bahasa <span class="label-optional">(opsional)</span>
+            </label>
+            <input
+              id="item-language"
+              name="language"
+              type="text"
+              maxlength="30"
+              list="language-suggestions"
+              placeholder="javascript"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-describedby="item-language-hint"
+            />
+            <datalist id="language-suggestions">
+              <option value="javascript"></option>
+              <option value="typescript"></option>
+              <option value="json"></option>
+              <option value="html"></option>
+              <option value="css"></option>
+              <option value="sql"></option>
+              <option value="python"></option>
+              <option value="bash"></option>
+            </datalist>
+            <p class="field-hint" id="item-language-hint">
+              Contoh: javascript, python, sql. Maks. 30 karakter.
+            </p>
           </div>
 
           <div class="form-field">

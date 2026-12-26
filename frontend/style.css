@@ -52,6 +52,18 @@
   --warning-soft: #fffbeb;
   --warning-border: #fde68a;
   --neutral-chip: #f1f5f9;
+  --tok-comment: #64748b;
+  --tok-keyword: #7c3aed;
+  --tok-string: #0f766e;
+  --tok-number: #b45309;
+  --tok-literal: #c2410c;
+  --tok-function: #1d4ed8;
+  --tok-tag: #1d4ed8;
+  --tok-attr: #7c3aed;
+  --tok-property: #0f766e;
+  --tok-selector: #b45309;
+  --tok-variable: #c2410c;
+  --tok-operator: #475569;
   --backdrop: rgba(15, 23, 42, 0.48);
   --skeleton-base: #eef2f7;
   --skeleton-highlight: #f8fafc;
@@ -111,6 +123,18 @@
   --warning-soft: #2b2310;
   --warning-border: #5c4a17;
   --neutral-chip: #1a273b;
+  --tok-comment: #93a5c0;
+  --tok-keyword: #c4b5fd;
+  --tok-string: #86efac;
+  --tok-number: #fdba74;
+  --tok-literal: #fdba74;
+  --tok-function: #93c5fd;
+  --tok-tag: #93c5fd;
+  --tok-attr: #c4b5fd;
+  --tok-property: #86efac;
+  --tok-selector: #fdba74;
+  --tok-variable: #fdba74;
+  --tok-operator: #b6c4d9;
   --backdrop: rgba(2, 6, 15, 0.72);
   --skeleton-base: #17243a;
   --skeleton-highlight: #22344f;
@@ -598,6 +622,10 @@ textarea {
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   tab-size: 2;
+}
+
+.notes-input {
+  min-height: 92px;
 }
 
 [aria-invalid="true"] {
@@ -1264,6 +1292,22 @@ textarea {
   white-space: nowrap;
 }
 
+.item-language {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--neutral-chip);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .item-card h3 {
   margin: 0;
   font-size: 1.0625rem;
@@ -1276,6 +1320,19 @@ textarea {
 .item-content {
   margin: 0;
   color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.item-notes {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1438,6 +1495,53 @@ textarea {
 
 .item-code code {
   font-family: inherit;
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.tok-keyword {
+  color: var(--tok-keyword);
+  font-weight: 600;
+}
+
+.tok-string {
+  color: var(--tok-string);
+}
+
+.tok-number,
+.tok-literal {
+  color: var(--tok-number);
+}
+
+.tok-function {
+  color: var(--tok-function);
+}
+
+.tok-tag {
+  color: var(--tok-tag);
+}
+
+.tok-attr {
+  color: var(--tok-attr);
+}
+
+.tok-property {
+  color: var(--tok-property);
+}
+
+.tok-selector {
+  color: var(--tok-selector);
+}
+
+.tok-variable {
+  color: var(--tok-variable);
+}
+
+.tok-operator {
+  color: var(--tok-operator);
 }
 
 .item-code-wrap.is-collapsed .item-code {

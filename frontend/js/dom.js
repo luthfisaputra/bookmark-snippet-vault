@@ -55,9 +55,13 @@ export let typeInputs;
 export let fieldUrl;
 export let urlInput;
 export let urlError;
+export let fieldNotes;
+export let notesInput;
 export let fieldCode;
 export let codeInput;
 export let codeError;
+export let fieldLanguage;
+export let languageInput;
 
 export let tagInputWrap;
 export let tagInput;
@@ -126,9 +130,13 @@ export function initDom() {
   fieldUrl = document.querySelector('#field-url');
   urlInput = document.querySelector('#item-url');
   urlError = document.querySelector('#item-url-error');
+  fieldNotes = document.querySelector('#field-notes');
+  notesInput = document.querySelector('#item-notes');
   fieldCode = document.querySelector('#field-code');
   codeInput = document.querySelector('#item-code');
   codeError = document.querySelector('#item-code-error');
+  fieldLanguage = document.querySelector('#field-language');
+  languageInput = document.querySelector('#item-language');
 
   tagInputWrap = document.querySelector('#tag-input-wrap');
   tagInput = document.querySelector('#item-tags');

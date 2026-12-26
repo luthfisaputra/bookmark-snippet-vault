@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { formatItemDate, getSafeHttpUrl } from './utils.js';
 import { fetchItems as fetchItemsRequest } from './api.js';
 import { copyText, createIcon } from './ui.js';
+import { highlightCode } from './highlight.js';
 import {
   createPlatformChip,
   createVideoPreview,
@@ -36,12 +37,12 @@ export function setItemsStatus(message, variant = '') {
 // Item cards
 let codeBlockCounter = 0;
 
-export function createSnippetContent(content) {
+export function createSnippetContent(content, language) {
   const pre = document.createElement('pre');
   pre.className = 'item-code';
 
   const code = document.createElement('code');
-  code.textContent = content;
+  code.append(highlightCode(content, language));
   pre.append(code);
 
   const lines = content.split('\n').length;
@@ -98,6 +99,15 @@ export function createItemCard(item) {
   );
   meta.append(typeBadge);
 
+  const language =
+    typeof item.language === 'string' ? item.language.trim() : '';
+  if (item.type === 'snippet' && language) {
+    const languageBadge = document.createElement('span');
+    languageBadge.className = 'item-language';
+    languageBadge.textContent = language;
+    meta.append(languageBadge);
+  }
+
   if (platform) {
     meta.append(createPlatformChip(platform));
   }
@@ -118,7 +128,7 @@ export function createItemCard(item) {
   card.append(meta, title);
 
   if (item.type === 'snippet') {
-    card.append(createSnippetContent(content));
+    card.append(createSnippetContent(content, item.language));
   } else if (safeUrl) {
     let previewElement = null;
     const videoHint = detectVideoHint(safeUrl, platform);
@@ -166,6 +176,14 @@ export function createItemCard(item) {
     contentElement.className = 'item-content';
     contentElement.textContent = content;
     card.append(contentElement);
+  }
+
+  const notes = typeof item.notes === 'string' ? item.notes.trim() : '';
+  if (item.type === 'bookmark' && notes) {
+    const notesElement = document.createElement('p');
+    notesElement.className = 'item-notes';
+    notesElement.textContent = notes;
+    card.append(notesElement);
   }
 
   const footer = document.createElement('div');
@@ -407,7 +425,7 @@ export async function fetchItems() {
   itemsList.setAttribute('aria-busy', 'true');
 
   try {
-    const items = await fetchItemsRequest(state.filters, {
+    const { items } = await fetchItemsRequest(state.filters, {
       signal: controller.signal,
     });
 

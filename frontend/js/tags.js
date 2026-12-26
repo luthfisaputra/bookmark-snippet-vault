@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { fetchItems as fetchItemsRequest } from './api.js';
+import { fetchTags } from './api.js';
 
 let tagMetaRequestId = 0;
 let onTagMetaChange = null;
@@ -12,39 +12,28 @@ export async function refreshTagMeta() {
   const requestId = ++tagMetaRequestId;
 
   try {
-    const items = await fetchItemsRequest();
+    const tags = await fetchTags();
     if (requestId !== tagMetaRequestId) return;
 
-    const tagMap = new Map();
+    const tagCounts = [];
 
-    if (Array.isArray(items)) {
-      items.forEach((item) => {
-        if (!Array.isArray(item.tags)) return;
+    if (Array.isArray(tags)) {
+      tags.forEach((entry) => {
+        if (!entry || typeof entry !== 'object') return;
+        if (typeof entry.name !== 'string') return;
 
-        const seenInItem = new Set();
+        const tag = entry.name.trim();
+        if (!tag) return;
 
-        item.tags.forEach((tag) => {
-          if (typeof tag !== 'string') return;
-
-          const cleaned = tag.trim();
-          if (!cleaned) return;
-
-          const key = cleaned.toLowerCase();
-          if (seenInItem.has(key)) return;
-          seenInItem.add(key);
-
-          const existing = tagMap.get(key);
-
-          if (existing) {
-            existing.count += 1;
-          } else {
-            tagMap.set(key, { tag: cleaned, count: 1 });
-          }
+        const count = Number(entry.count);
+        tagCounts.push({
+          tag,
+          count: Number.isFinite(count) ? count : 0,
         });
       });
     }
 
-    state.tagCounts = Array.from(tagMap.values()).sort((a, b) =>
+    state.tagCounts = tagCounts.sort((a, b) =>
       a.tag.localeCompare(b.tag, 'id', { sensitivity: 'base' }),
     );
     state.knownTags = state.tagCounts.map((entry) => entry.tag);
