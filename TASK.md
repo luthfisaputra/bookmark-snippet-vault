@@ -261,4 +261,57 @@
   - **File:** `SPEC.md`, `README.md`, `TASK.md`, `QA-REPORT-V2.md` (baru).
   - **Detail:** perbarui `SPEC.md` (kolom `notes`, endpoint `PATCH /api/items/:id`, endpoint `/api/backup/*`, perilaku soft delete vs hapus permanen, fitur frontend baru); `README.md` (cara backup/import, ringkasan fitur); centang task Tahap 3 di `TASK.md` setelah lulus; tulis laporan QA (`QA-REPORT-V2.md`) berisi hasil skenario Playwright/manual: favorit, arsip, sampah/restore/permanent, sort, pagination, catatan & bahasa, highlight, manajemen tag, export/import, tema terang/gelap, mobile 390/320, regresi alur v1, 0 error JavaScript, `npm test` dan `npm run check` lulus.
   - **Uji:** seluruh test backend lulus, `frontend npm run check` lulus, live smoke test via Express tanpa error console.
-/
+
+## Tahap 4: PWA, Bookmarklet, Shortcut, Pencarian Penuh & QA
+
+> **Konteks & aturan kerja:**
+> - Tetap single-user lokal, Vanilla JS ES module, tanpa bundler; `style.css` tetap satu file.
+> - Semua UI baru harus aksesibel, berbahasa Indonesia, berfungsi di tema terang/gelap dan mobile 320/390 tanpa overflow.
+> - Setiap task backend wajib menambah/memperbarui test `node:test`; setiap task frontend wajib lolos `cd frontend && npm run check` dan diuji manual/Playwright.
+> - Kerjakan **1 task per sesi**, jelaskan cara menguji, lalu tunggu konfirmasi.
+> - **Keputusan yang sudah disepakati:**
+>   - Full-text search disertakan: PostgreSQL `tsvector` + index GIN, pencarian multi-kata/frasa, tetap mendukung substring lama lewat fallback `ILIKE`.
+>   - Bookmarklet membuka tab Vault lalu dialog Tambah item sudah terisi URL dan judul halaman.
+>   - PWA hanya meng-cache shell aplikasi; `/api/*` tetap network-only dan tidak pernah di-cache, jadi tidak ada data basi dan tidak ada penulisan offline.
+> - **Urutan pengerjaan:** 4.1 → 4.2 → 4.3 → 4.4 → 4.5 → 4.6 → 4.7.
+
+### 4A. Pencarian penuh
+- [ ] **4.1 Pencarian penuh PostgreSQL — migrasi, API & test**
+  - **File:** `backend/migrations/004_pencarian_penuh.js` (baru), `backend/src/routes/items.js`, `backend/test/search.test.js` (baru).
+  - **Detail:** tambah kolom `search_vector tsvector` + trigger `BEFORE INSERT OR UPDATE OF title, content, tags` yang mengisi `to_tsvector('simple', title || content || tags)` (pakai trigger, bukan generated column, agar `array_to_string(tags)` tidak bermasalah dengan aturan IMMUTABLE), backfill baris lama, dan index GIN. Ubah klausa `search` di `GET /api/items` menjadi `search_vector @@ websearch_to_tsquery('simple', $n)` **OR** `ILIKE` lama pada judul/isi/tag, tetap digabung dengan filter view/tipe/tag/sort/paginasi dan `X-Total-Count`. Query kosong tetap diabaikan; input aneh (`"`, `-`, `:`, `'`) tidak boleh membuat error 500.
+  - **Uji:** `cd backend && npm test` — multi-kata lintas judul/isi/tag, frasa dalam tanda kutip, substring/parsial lama tetap cocok, karakter khusus aman, update item memperbarui hasil pencarian, kombinasi dengan filter dan paginasi.
+
+### 4B. PWA
+- [ ] **4.2 Manifest, ikon & metadata installable**
+  - **File:** `frontend/manifest.webmanifest` (baru), `frontend/icons/icon.svg`, `frontend/icons/icon-192.png`, `frontend/icons/icon-512.png`, `frontend/icons/icon-maskable-512.png` (baru), `frontend/index.html`, `backend/src/app.js`, `backend/test/static-pwa.test.js` (baru).
+  - **Detail:** manifest berisi `name`, `short_name`, `description`, `lang: "id"`, `start_url: "/"`, `scope: "/"`, `display: "standalone"`, `background_color`, `theme_color`, ikon 192/512 (`purpose: "any"`) dan 512 (`purpose: "maskable"`). Tambah `<link rel="manifest">`, favicon, dan `apple-touch-icon` di `index.html`. Di `app.js`, pastikan `.webmanifest` disajikan dengan `Content-Type: application/manifest+json` (via `setHeaders` static) tanpa mengganggu route `/api/*`.
+  - **Uji:** `npm test` di backend (manifest 200 + content-type benar, semua ikon 200), cek panel Application browser bahwa manifest terbaca dan ikon termuat, `cd frontend && npm run check`, tampilan mobile tidak berubah.
+
+- [ ] **4.3 Service worker: offline shell, banner offline & pembaruan**
+  - **File:** `frontend/sw.js` (baru), `frontend/js/pwa.js` (baru), `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/main.js`, `frontend/style.css`, `frontend/package.json`, `backend/src/app.js`, `backend/test/static-pwa.test.js` (update).
+  - **Detail:** daftarkan `/sw.js` hanya jika browser mendukung dan secure context. `sw.js` meng-cache daftar eksplisit shell (`/`, `/index.html`, `/style.css`, `/manifest.webmanifest`, ikon, dan seluruh modul `js/*.js` termasuk `pwa.js`); navigasi network-first dengan fallback `/index.html`; aset statis same-origin cache-first; `/api/*` dan request cross-origin **tidak di-intercept/di-cache**. Aktifkan pembersihan cache lama, `skipWaiting` hanya lewat pesan dari halaman, dan `clients.claim`. Tambah banner offline (`#offline-banner`, muncul saat `offline`/`navigator.onLine === false`, hilang saat `online`) dan banner versi baru (`#update-banner` + tombol `#update-reload` yang mengirim `SKIP_WAITING` lalu reload sekali saat `controllerchange`). Di `package.json`, ubah script check menjadi `node --check sw.js js/*.js`. Di `app.js`, `/sw.js` disajikan dengan `Cache-Control: no-cache`. Di test static, tambahkan pengecekan `/sw.js` 200 + header tersebut.
+  - **Uji:** `npm test` backend, `npm run check`, muat online → aktifkan offline di Playwright/DevTools → reload tetap menampilkan shell dan banner offline, request API gagal dengan state error/retry yang ada (tidak menampilkan data dari cache), online kembali normal; simulasi versi SW baru memunculkan banner pembaruan dan tombol reload bekerja; tidak ada error console.
+
+- [ ] **4.4 Tombol "Pasang aplikasi"**
+  - **File:** `frontend/js/pwa.js`, `frontend/js/dom.js`, `frontend/index.html`, `frontend/style.css`.
+  - **Detail:** tangkap event `beforeinstallprompt` (`preventDefault`), tampilkan tombol `#install-app` di header yang tersembunyi secara default. Klik tombol memanggil `prompt()`, lalu sembunyikan tombol setelah pilihan pengguna; event `appinstalled` menyembunyikan tombol dan menampilkan toast "Aplikasi berhasil dipasang.". Tambah ikon baru di sprite bila perlu; jangan menampilkan tombol jika browser tidak mendukung atau aplikasi sudah berjalan dalam mode standalone.
+  - **Uji:** `npm run check`; di Chromium yang memenuhi syarat install tombol muncul dan membuka prompt, di browser tidak mendukung tombol tetap tersembunyi, setelah dipasang tombol hilang, header tetap rapi di 390/320 tanpa overflow.
+
+### 4C. Bookmarklet & shortcut keyboard
+- [ ] **4.5 Bookmarklet & prefill form tambah**
+  - **File:** `frontend/js/bookmarklet.js` (baru), `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/js/main.js`, `frontend/sw.js`, `frontend/style.css`.
+  - **Detail:** tambah tombol header `#open-bookmarklet` dan dialog `#bookmarklet-dialog` berisi tautan yang bisa di-drag (`javascript:...`), kode bookmarklet, tombol salin, dan petunjuk singkat. Kode dibuat dari `window.location.origin` saat ini: mengambil `location.href` + `document.title`, lalu membuka `${origin}/?add=1&url=…&title=…` di tab baru. Saat aplikasi dimuat, `consumePendingAddFromUrl()` membaca parameter tersebut **sebelum** `applyFiltersFromUrl()`: validasi URL hanya `http`/`https` (pakai `getSafeHttpUrl`), judul di-trim maks. 150 karakter, hapus parameter `add`/`url`/`title` dengan `history.replaceState` sambil mempertahankan parameter filter lain dan hash, lalu buka dialog tambah dengan tipe bookmark, URL, dan judul terisi. Judul dari bookmarklet dianggap manual (`state.titleManual = true`) agar autofill tidak menimpanya; snapshot dirty guard diambil setelah prefill. `openAddDialog` menerima opsi prefill; semua nilai diisi lewat `.value`, bukan HTML. Tambahkan `/js/bookmarklet.js` ke precache `sw.js` dan naikkan versi cache.
+  - **Uji:** `npm run check`; buka dialog, salin/drag bookmarklet, klik dari halaman lain → tab Vault terbuka dan dialog tambah terisi; judul tidak ditimpa autofill; simpan berhasil; refresh tidak membuka dialog lagi; parameter URL tidak valid diabaikan dengan aman; tombol salin, Escape/backdrop/focus trap, dan mobile 320 tanpa overflow.
+
+- [ ] **4.6 Shortcut keyboard & dialog bantuan**
+  - **File:** `frontend/js/shortcuts.js` (baru), `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/filters.js`, `frontend/js/main.js`, `frontend/sw.js`, `frontend/style.css`.
+  - **Detail:** shortcut saat fokus tidak berada di input/textarea/select/contenteditable, tidak ada `<dialog open>`, tanpa modifier Ctrl/Meta/Alt, dan bukan key repeat/IME: `/` fokus ke pencarian, `n` buka tambah item, `1`/`2`/`3`/`4` pindah ke tampilan Aktif/Favorit/Arsip/Sampah, `b` buka dialog bookmarklet, `?` buka dialog bantuan. Tambah fungsi ekspor `setView(view)` di `filters.js` (set state, sinkron kontrol, `applyFiltersNow` sehingga URL dan paginasi ikut reset). Tambah tombol `#shortcuts-open` di toolbar dan dialog `#shortcuts-dialog` berisi daftar shortcut dengan `<kbd>`, memakai focus trap/backdrop/Escape yang sama dan mengembalikan fokus ke pembuka. Tambahkan `/js/shortcuts.js` ke precache `sw.js` dan naikkan versi cache.
+  - **Uji:** `npm run check`; tiap shortcut bekerja dari halaman utama; mengetik `/`, `n`, `1`, `?` di kolom input tidak memicu shortcut; shortcut tidak aktif saat dialog terbuka; tombol bantuan bisa dipakai tanpa keyboard dan di mobile; Escape/backdrop mengembalikan fokus; pindah view lewat angka memperbarui URL dan mereset paginasi.
+
+### 4D. QA & dokumentasi
+- [ ] **4.7 QA menyeluruh & dokumentasi Tahap 4**
+  - **File:** `SPEC.md`, `README.md`, `TASK.md`, `QA-REPORT-V3.md` (baru).
+  - **Detail:** perbarui `SPEC.md` (trigger/kolom `search_vector`, index GIN, semantik `search` FTS + fallback `ILIKE`; manifest, service worker, cakupan cache offline & API network-only, perilaku banner offline/pembaruan; bookmarklet, parameter `add/url/title` dan pembersihannya; daftar shortcut; batasan offline). Perbarui `README.md` (cara pasang PWA, menambah bookmarklet, tabel shortcut, pencarian multi-kata, catatan bahwa data tetap butuh koneksi). Centang task Tahap 4 di `TASK.md`. Tulis `QA-REPORT-V3.md` berisi hasil Playwright/manual: pencarian penuh, manifest/install, offline shell + API error, banner pembaruan, tombol pasang, bookmarklet dari halaman eksternal + prefill + dirty guard, semua shortcut, tema terang/gelap, mobile 390/320, regresi alur v1–v3, 0 error JavaScript, `npm test` dan `npm run check` lulus. Jangan menimpa `QA-REPORT-V2.md`.
+  - **Uji:** seluruh test backend lulus, `cd frontend && npm run check` lulus, live smoke test via Express, dan verifikasi manual/Playwright sesuai daftar di laporan.
+
+> **Catatan penting:** setiap kali ada modul JS baru setelah **4.3** (`bookmarklet.js` dan `shortcuts.js`), daftar precache dan versi cache di `frontend/sw.js` **wajib ikut diperbarui** agar mode offline tidak kehilangan modul baru.
