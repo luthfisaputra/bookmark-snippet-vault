@@ -1,0 +1,148 @@
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export let itemsStatus;
+export let itemsList;
+export let searchInput;
+export let searchClear;
+export let typeFilterInputs;
+export let tagFilter;
+export let tagFilterButton;
+export let tagFilterButtonLabel;
+export let tagPopover;
+export let tagPopoverClose;
+export let tagPopoverSearchWrap;
+export let tagPopoverSearch;
+export let tagOptions;
+export let tagPopoverEmpty;
+export let activeFilters;
+export let filterChips;
+export let resetFiltersButton;
+export let itemsHeading;
+
+export let openAddItemButton;
+export let itemDialog;
+export let itemForm;
+export let itemFormHeading;
+export let itemFormSubtitle;
+export let itemSubmit;
+export let itemCancel;
+export let itemDialogClose;
+export let formError;
+export let discardPrompt;
+export let discardCancel;
+export let discardConfirm;
+
+export let deleteDialog;
+export let deleteDialogMessage;
+export let deleteError;
+export let deleteCancel;
+export let deleteConfirm;
+export let deleteConfirmLabel;
+
+export let themePicker;
+export let themeButton;
+export let themeMenu;
+export let themeRadios;
+export let themeColorMeta;
+
+export let titleInput;
+export let titleError;
+export let titleFetchButton;
+export let titleFetchStatus;
+export let titleFetchError;
+export let typeInputs;
+export let fieldUrl;
+export let urlInput;
+export let urlError;
+export let fieldCode;
+export let codeInput;
+export let codeError;
+
+export let tagInputWrap;
+export let tagInput;
+export let tagChips;
+export let tagSuggestions;
+export let tagSuggestionsList;
+
+export let toastRegion;
+
+export function initDom() {
+  itemsStatus = document.querySelector('#items-status');
+  itemsList = document.querySelector('#items-list');
+  searchInput = document.querySelector('#search-input');
+  searchClear = document.querySelector('#search-clear');
+  typeFilterInputs = Array.from(
+    document.querySelectorAll('input[name="type-filter"]'),
+  );
+  tagFilter = document.querySelector('#tag-filter');
+  tagFilterButton = document.querySelector('#tag-filter-button');
+  tagFilterButtonLabel = document.querySelector('#tag-filter-button-label');
+  tagPopover = document.querySelector('#tag-popover');
+  tagPopoverClose = document.querySelector('#tag-popover-close');
+  tagPopoverSearchWrap = document.querySelector('#tag-popover-search-wrap');
+  tagPopoverSearch = document.querySelector('#tag-popover-search');
+  tagOptions = document.querySelector('#tag-options');
+  tagPopoverEmpty = document.querySelector('#tag-popover-empty');
+  activeFilters = document.querySelector('#active-filters');
+  filterChips = document.querySelector('#filter-chips');
+  resetFiltersButton = document.querySelector('#reset-filters');
+  itemsHeading = document.querySelector('#items-heading');
+
+  openAddItemButton = document.querySelector('#open-add-item');
+  itemDialog = document.querySelector('#item-dialog');
+  itemForm = document.querySelector('#item-form');
+  itemFormHeading = document.querySelector('#item-form-heading');
+  itemFormSubtitle = document.querySelector('#item-form-subtitle');
+  itemSubmit = document.querySelector('#item-submit');
+  itemCancel = document.querySelector('#item-cancel');
+  itemDialogClose = document.querySelector('#item-dialog-close');
+  formError = document.querySelector('#form-error');
+  discardPrompt = document.querySelector('#discard-prompt');
+  discardCancel = document.querySelector('#discard-cancel');
+  discardConfirm = document.querySelector('#discard-confirm');
+
+  deleteDialog = document.querySelector('#delete-dialog');
+  deleteDialogMessage = document.querySelector('#delete-dialog-message');
+  deleteError = document.querySelector('#delete-error');
+  deleteCancel = document.querySelector('#delete-cancel');
+  deleteConfirm = document.querySelector('#delete-confirm');
+  deleteConfirmLabel = document.querySelector('#delete-confirm-label');
+
+  themePicker = document.querySelector('#theme-picker');
+  themeButton = document.querySelector('#theme-button');
+  themeMenu = document.querySelector('#theme-menu');
+  themeRadios = Array.from(
+    document.querySelectorAll('input[name="theme-preference"]'),
+  );
+  themeColorMeta = document.querySelector('#theme-color-meta');
+
+  titleInput = document.querySelector('#item-title');
+  titleError = document.querySelector('#item-title-error');
+  titleFetchButton = document.querySelector('#item-fetch-title');
+  titleFetchStatus = document.querySelector('#item-title-fetch-status');
+  titleFetchError = document.querySelector('#item-title-fetch-error');
+  typeInputs = Array.from(document.querySelectorAll('input[name="type"]'));
+  fieldUrl = document.querySelector('#field-url');
+  urlInput = document.querySelector('#item-url');
+  urlError = document.querySelector('#item-url-error');
+  fieldCode = document.querySelector('#field-code');
+  codeInput = document.querySelector('#item-code');
+  codeError = document.querySelector('#item-code-error');
+
+  tagInputWrap = document.querySelector('#tag-input-wrap');
+  tagInput = document.querySelector('#item-tags');
+  tagChips = document.querySelector('#tag-chips');
+  tagSuggestions = document.querySelector('#tag-suggestions');
+  tagSuggestionsList = document.querySelector('#tag-suggestions-list');
+
+  toastRegion = document.querySelector('#toast-region');
+}
+
+export function getButtonLabel(button) {
+  return button.querySelector('.btn-label') ?? button;
+}
+
+export function queryDialogFocusableElements(dialog) {
+  return dialog.querySelectorAll(FOCUSABLE_SELECTOR);
+}

@@ -1,6 +1,77 @@
-const API_BASE_URL = '/api';
-const API_ITEMS_URL = `${API_BASE_URL}/items`;
-const API_LINK_PREVIEW_URL = `${API_BASE_URL}/link-preview`;
+import {
+  activeFilters,
+  codeError,
+  codeInput,
+  deleteCancel,
+  deleteConfirm,
+  deleteConfirmLabel,
+  deleteDialog,
+  deleteDialogMessage,
+  deleteError,
+  discardCancel,
+  discardConfirm,
+  discardPrompt,
+  fieldCode,
+  fieldUrl,
+  filterChips,
+  formError,
+  getButtonLabel,
+  initDom,
+  itemCancel,
+  itemDialog,
+  itemDialogClose,
+  itemForm,
+  itemFormHeading,
+  itemFormSubtitle,
+  itemSubmit,
+  itemsHeading,
+  itemsList,
+  itemsStatus,
+  openAddItemButton,
+  queryDialogFocusableElements,
+  resetFiltersButton,
+  searchClear,
+  searchInput,
+  tagChips,
+  tagFilter,
+  tagFilterButton,
+  tagFilterButtonLabel,
+  tagInput,
+  tagInputWrap,
+  tagOptions,
+  tagPopover,
+  tagPopoverClose,
+  tagPopoverEmpty,
+  tagPopoverSearch,
+  tagPopoverSearchWrap,
+  tagSuggestions,
+  tagSuggestionsList,
+  themeButton,
+  themeColorMeta,
+  themeMenu,
+  themePicker,
+  themeRadios,
+  titleError,
+  titleFetchButton,
+  titleFetchError,
+  titleFetchStatus,
+  titleInput,
+  toastRegion,
+  typeFilterInputs,
+  typeInputs,
+  urlError,
+  urlInput,
+} from './dom.js';
+import { state, resetFiltersState } from './state.js';
+import { cleanTag, formatItemDate, getSafeHttpUrl } from './utils.js';
+import {
+  createItem,
+  deleteItem,
+  fetchItems as fetchItemsRequest,
+  fetchLinkPreview,
+  updateItem,
+} from './api.js';
+
 const THEME_STORAGE_KEY = 'vault-theme';
 const THEME_LABELS = {
   system: 'Ikuti sistem',
@@ -13,104 +84,7 @@ const THEME_COLORS = {
 };
 const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-// DOM references
-const itemsStatus = document.querySelector('#items-status');
-const itemsList = document.querySelector('#items-list');
-const searchInput = document.querySelector('#search-input');
-const searchClear = document.querySelector('#search-clear');
-const typeFilterInputs = Array.from(
-  document.querySelectorAll('input[name="type-filter"]'),
-);
-const tagFilter = document.querySelector('#tag-filter');
-const tagFilterButton = document.querySelector('#tag-filter-button');
-const tagFilterButtonLabel = document.querySelector(
-  '#tag-filter-button-label',
-);
-const tagPopover = document.querySelector('#tag-popover');
-const tagPopoverClose = document.querySelector('#tag-popover-close');
-const tagPopoverSearchWrap = document.querySelector('#tag-popover-search-wrap');
-const tagPopoverSearch = document.querySelector('#tag-popover-search');
-const tagOptions = document.querySelector('#tag-options');
-const tagPopoverEmpty = document.querySelector('#tag-popover-empty');
-const activeFilters = document.querySelector('#active-filters');
-const filterChips = document.querySelector('#filter-chips');
-const resetFiltersButton = document.querySelector('#reset-filters');
-const itemsHeading = document.querySelector('#items-heading');
-
-const openAddItemButton = document.querySelector('#open-add-item');
-const itemDialog = document.querySelector('#item-dialog');
-const itemForm = document.querySelector('#item-form');
-const itemFormHeading = document.querySelector('#item-form-heading');
-const itemFormSubtitle = document.querySelector('#item-form-subtitle');
-const itemSubmit = document.querySelector('#item-submit');
-const itemCancel = document.querySelector('#item-cancel');
-const itemDialogClose = document.querySelector('#item-dialog-close');
-const formError = document.querySelector('#form-error');
-const discardPrompt = document.querySelector('#discard-prompt');
-const discardCancel = document.querySelector('#discard-cancel');
-const discardConfirm = document.querySelector('#discard-confirm');
-
-const deleteDialog = document.querySelector('#delete-dialog');
-const deleteDialogMessage = document.querySelector('#delete-dialog-message');
-const deleteError = document.querySelector('#delete-error');
-const deleteCancel = document.querySelector('#delete-cancel');
-const deleteConfirm = document.querySelector('#delete-confirm');
-const deleteConfirmLabel = document.querySelector('#delete-confirm-label');
-
-const themePicker = document.querySelector('#theme-picker');
-const themeButton = document.querySelector('#theme-button');
-const themeMenu = document.querySelector('#theme-menu');
-const themeRadios = Array.from(
-  document.querySelectorAll('input[name="theme-preference"]'),
-);
-const themeColorMeta = document.querySelector('#theme-color-meta');
-
-const titleInput = document.querySelector('#item-title');
-const titleError = document.querySelector('#item-title-error');
-const titleFetchButton = document.querySelector('#item-fetch-title');
-const titleFetchStatus = document.querySelector('#item-title-fetch-status');
-const titleFetchError = document.querySelector('#item-title-fetch-error');
-const typeInputs = Array.from(document.querySelectorAll('input[name="type"]'));
-const fieldUrl = document.querySelector('#field-url');
-const urlInput = document.querySelector('#item-url');
-const urlError = document.querySelector('#item-url-error');
-const fieldCode = document.querySelector('#field-code');
-const codeInput = document.querySelector('#item-code');
-const codeError = document.querySelector('#item-code-error');
-
-const tagInputWrap = document.querySelector('#tag-input-wrap');
-const tagInput = document.querySelector('#item-tags');
-const tagChips = document.querySelector('#tag-chips');
-const tagSuggestions = document.querySelector('#tag-suggestions');
-const tagSuggestionsList = document.querySelector('#tag-suggestions-list');
-
-const toastRegion = document.querySelector('#toast-region');
-
-const state = {
-  themePreference: 'system',
-  editingItemId: null,
-  initialFormSnapshot: null,
-  isSaving: false,
-  titleManual: false,
-  autoFilledTitle: null,
-  titleFetchRequestId: 0,
-  titleFetchTimer: null,
-  titleFetchPending: false,
-  pendingDeleteItem: null,
-  isDeleting: false,
-  activeType: 'bookmark',
-  tags: [],
-  knownTags: [],
-  tagCounts: [],
-  tagMetaStatus: 'loading',
-  filters: {
-    search: '',
-    type: '',
-    tag: '',
-  },
-};
-
-let lastFormField = titleInput;
+let lastFormField = null;
 const copyFeedbackTimers = new WeakMap();
 
 // Theme
@@ -318,7 +292,7 @@ async function copyText(text, button) {
     return;
   }
 
-  const label = button.querySelector('.btn-label') ?? button;
+  const label = getButtonLabel(button);
   label.textContent = 'Tersalin';
   button.classList.add('copied');
   showToast('Kode berhasil disalin ke clipboard.');
@@ -333,36 +307,6 @@ async function copyText(text, button) {
 
 // Item cards
 let codeBlockCounter = 0;
-
-function getSafeHttpUrl(value) {
-  if (typeof value !== 'string') return null;
-
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-
-  try {
-    const parsed = new URL(trimmed);
-    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function formatItemDate(value) {
-  if (typeof value !== 'string' || !value.trim()) return null;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return {
-    iso: date.toISOString(),
-    label: new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(date),
-  };
-}
 
 function createSnippetContent(content) {
   const pre = document.createElement('pre');
@@ -452,7 +396,6 @@ const PLATFORM_DEFINITIONS = [
 
 const PREVIEW_CACHE_TTL_MS = 10 * 60 * 1000;
 const PREVIEW_ERROR_TTL_MS = 60 * 1000;
-const PREVIEW_TIMEOUT_MS = 8000;
 const PREVIEW_CACHE_MAX_ENTRIES = 100;
 const linkPreviewCache = new Map();
 
@@ -568,51 +511,6 @@ function detectVideoHint(urlString, platform) {
   return null;
 }
 
-function normalizeLinkPreview(data) {
-  if (!data || typeof data !== 'object') return null;
-
-  return {
-    title: typeof data.title === 'string' ? data.title.trim() : '',
-    siteName: typeof data.siteName === 'string' ? data.siteName.trim() : '',
-    kind: data.kind === 'video' ? 'video' : 'website',
-    provider: typeof data.provider === 'string' ? data.provider : null,
-    thumbnailUrl: getSafeHttpUrl(data.thumbnailUrl),
-  };
-}
-
-async function requestLinkPreview(url) {
-  const controller = new AbortController();
-  const timer = window.setTimeout(
-    () => controller.abort(),
-    PREVIEW_TIMEOUT_MS,
-  );
-
-  try {
-    const response = await fetch(
-      `${API_LINK_PREVIEW_URL}?url=${encodeURIComponent(url)}`,
-      {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error('Link preview request failed.');
-    }
-
-    const normalized = normalizeLinkPreview(await response.json());
-    if (!normalized) {
-      throw new Error('Link preview response is invalid.');
-    }
-
-    return { ok: true, data: normalized };
-  } catch {
-    return { ok: false, data: null };
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 function getLinkPreview(url, { retryFailed = false } = {}) {
   const cached = linkPreviewCache.get(url);
 
@@ -633,7 +531,7 @@ function getLinkPreview(url, { retryFailed = false } = {}) {
     ok: false,
   };
 
-  entry.promise = requestLinkPreview(url).then((result) => {
+  entry.promise = fetchLinkPreview(url).then((result) => {
     entry.settled = true;
     entry.ok = result.ok;
 
@@ -1240,7 +1138,7 @@ function createStateBlock({
 }
 
 function resetFilters() {
-  state.filters = { search: '', type: '', tag: '' };
+  resetFiltersState();
   syncFilterControls();
   applyFiltersNow();
 }
@@ -1364,27 +1262,10 @@ async function fetchItems() {
   renderLoadingState();
   itemsList.setAttribute('aria-busy', 'true');
 
-  const params = new URLSearchParams();
-  const search = state.filters.search.trim();
-
-  if (search) params.set('search', search);
-  if (state.filters.type) params.set('type', state.filters.type);
-  if (state.filters.tag) params.set('tag', state.filters.tag);
-
-  const url = params.size
-    ? `${API_ITEMS_URL}?${params.toString()}`
-    : API_ITEMS_URL;
-
   try {
-    const response = await fetch(url, { signal: controller.signal });
-
-    if (!response.ok) {
-      throw new Error(
-        'Gagal memuat item. Pastikan backend berjalan lalu coba lagi.',
-      );
-    }
-
-    const items = await response.json();
+    const items = await fetchItemsRequest(state.filters, {
+      signal: controller.signal,
+    });
 
     if (controller !== itemsAbortController) return;
 
@@ -1546,10 +1427,6 @@ function validateForm() {
 }
 
 // Tags
-function cleanTag(rawTag) {
-  return rawTag.trim().replace(/^#+/, '').trim();
-}
-
 function addTagsFromText(rawText) {
   const newTags = rawText.split(',').map(cleanTag).filter(Boolean);
   let changed = false;
@@ -1649,12 +1526,7 @@ async function refreshTagMeta() {
   const requestId = ++tagMetaRequestId;
 
   try {
-    const response = await fetch(API_ITEMS_URL);
-    if (!response.ok) {
-      throw new Error('Failed to fetch tags');
-    }
-
-    const items = await response.json();
+    const items = await fetchItemsRequest();
     if (requestId !== tagMetaRequestId) return;
 
     const tagMap = new Map();
@@ -2013,9 +1885,6 @@ async function saveItem(event) {
   if (!item) return;
 
   const isEdit = state.editingItemId !== null;
-  const requestUrl = isEdit
-    ? `${API_ITEMS_URL}/${state.editingItemId}`
-    : API_ITEMS_URL;
 
   state.isSaving = true;
   itemSubmit.disabled = true;
@@ -2025,22 +1894,10 @@ async function saveItem(event) {
   clearFormError();
 
   try {
-    const response = await fetch(requestUrl, {
-      method: isEdit ? 'PUT' : 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(item),
-    });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error('Item tidak ditemukan. Mungkin item sudah dihapus.');
-      }
-
-      throw new Error(
-        'Gagal menyimpan item. Pastikan backend berjalan lalu coba lagi.',
-      );
+    if (isEdit) {
+      await updateItem(state.editingItemId, item);
+    } else {
+      await createItem(item);
     }
 
     itemDialog.close();
@@ -2111,23 +1968,7 @@ async function confirmDeleteItem() {
   let showInlineError = false;
 
   try {
-    const response = await fetch(`${API_ITEMS_URL}/${item.id}`, {
-      method: 'DELETE',
-    });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        const notFoundError = new Error(
-          'Item tidak ditemukan. Mungkin item sudah dihapus.',
-        );
-        notFoundError.status = 404;
-        throw notFoundError;
-      }
-
-      throw new Error(
-        'Gagal menghapus item. Pastikan backend berjalan lalu coba lagi.',
-      );
-    }
+    await deleteItem(item.id);
 
     state.pendingDeleteItem = null;
     deleteDialog.close();
@@ -2164,11 +2005,7 @@ async function confirmDeleteItem() {
 }
 
 function getFocusableElements(dialog) {
-  return Array.from(
-    dialog.querySelectorAll(
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter(
+  return Array.from(queryDialogFocusableElements(dialog)).filter(
     (element) =>
       !element.hidden &&
       element.getAttribute('aria-hidden') !== 'true' &&
@@ -2218,8 +2055,12 @@ function addBackdropClose(dialog, onDismiss) {
   });
 }
 
-// Event listeners
-themeButton.addEventListener('click', () => {
+// Event listeners & app initialization
+function initApp() {
+  initDom();
+  lastFormField = titleInput;
+
+  themeButton.addEventListener('click', () => {
   if (themeMenu.hidden) {
     openThemeMenu();
   } else {
@@ -2512,8 +2353,11 @@ resetFiltersButton.addEventListener('click', () => {
   searchInput.focus();
 });
 
-window.addEventListener('popstate', applyFiltersFromUrl);
+  window.addEventListener('popstate', applyFiltersFromUrl);
 
-initTheme();
-applyFiltersFromUrl();
-refreshTagMeta();
+  initTheme();
+  applyFiltersFromUrl();
+  refreshTagMeta();
+}
+
+initApp();
