@@ -717,6 +717,53 @@ textarea {
   box-shadow: var(--shadow-sm);
 }
 
+.toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.view-filter {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented.segmented--view {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  width: 100%;
+}
+
+.segmented--view .segment-label {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.sort-field {
+  flex: 0 0 auto;
+  min-width: 168px;
+}
+
+.sort-field select {
+  min-height: 40px;
+  padding: 8px 11px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sort-field select:hover {
+  border-color: var(--border-hover);
+}
+
 .toolbar-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1089,6 +1136,27 @@ textarea {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
+}
+
+.load-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.load-more .btn {
+  min-width: 180px;
+}
+
+.load-more-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* Loading skeleton */
@@ -1634,6 +1702,36 @@ code {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.item-actions .item-quick-action {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.item-actions .item-quick-action:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.item-actions .favorite-button.is-active,
+.item-actions .favorite-button[aria-pressed="true"] {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.item-actions .favorite-button[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+.archive-button .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
 }
 
 .item-actions .delete-button {
@@ -2207,6 +2305,19 @@ kbd {
     padding: 14px;
   }
 
+  .toolbar-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sort-field {
+    min-width: 0;
+  }
+
+  .sort-field select {
+    width: 100%;
+  }
+
   .item-card,
   .skeleton-card {
     padding: 16px;
@@ -2370,6 +2481,11 @@ kbd {
   }
 
   .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .item-actions .item-quick-action {
     width: 44px;
     height: 44px;
   }

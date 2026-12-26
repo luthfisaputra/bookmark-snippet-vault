@@ -8,6 +8,7 @@ export const API_LINK_PREVIEW_URL = `${API_BASE_URL}/link-preview`;
 export const LINK_PREVIEW_TIMEOUT_MS = 8000;
 
 const VIEW_PARAMS = {
+  active: {},
   favorites: { favorite: 'true' },
   favorite: { favorite: 'true' },
   archived: { archived: 'true' },

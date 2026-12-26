@@ -1,9 +1,21 @@
-import { itemsHeading, itemsList, itemsStatus } from './dom.js';
+import {
+  itemsHeading,
+  itemsList,
+  itemsStatus,
+  loadMore,
+  loadMoreContainer,
+  loadMoreError,
+} from './dom.js';
 import { state } from './state.js';
 import { formatItemDate, getSafeHttpUrl } from './utils.js';
-import { fetchItems as fetchItemsRequest } from './api.js';
-import { copyText, createIcon } from './ui.js';
+import {
+  fetchItems as fetchItemsRequest,
+  patchItem,
+  restoreItem,
+} from './api.js';
+import { copyText, createIcon, showToast } from './ui.js';
 import { highlightCode } from './highlight.js';
+import { refreshTagMeta } from './tags.js';
 import {
   createPlatformChip,
   createVideoPreview,
@@ -13,6 +25,8 @@ import {
   setPreviewThumbnail,
 } from './preview.js';
 
+const PAGE_SIZE = 20;
+
 let callbacks = {
   onTagSelect: null,
   onEditItem: null,
@@ -21,8 +35,17 @@ let callbacks = {
   onResetFilters: null,
 };
 
+let itemsAbortController = null;
+let currentItems = [];
+let currentTotal = 0;
+let loadMoreInFlight = false;
+
 export function initItems(handlers = {}) {
   callbacks = { ...callbacks, ...handlers };
+
+  loadMore.addEventListener('click', () => {
+    fetchItems({ append: true });
+  });
 }
 
 export function setItemsStatus(message, variant = '') {
@@ -31,6 +54,148 @@ export function setItemsStatus(message, variant = '') {
 
   if (variant) {
     itemsStatus.classList.add(variant);
+  }
+}
+
+function getActionErrorMessage(error, fallback) {
+  if (error instanceof TypeError) {
+    return 'Tidak dapat terhubung ke server. Pastikan backend berjalan lalu coba lagi.';
+  }
+
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+function setCardActionBusy(card, isBusy) {
+  card.dataset.busy = isBusy ? 'true' : 'false';
+
+  if (isBusy) {
+    card.setAttribute('aria-busy', 'true');
+  } else {
+    card.removeAttribute('aria-busy');
+  }
+
+  card.querySelectorAll('[data-card-action]').forEach((button) => {
+    button.disabled = isBusy;
+  });
+}
+
+function syncFavoriteButton(button, isFavorite) {
+  const label = isFavorite ? 'Hapus dari favorit' : 'Tandai favorit';
+
+  button.setAttribute('aria-pressed', String(isFavorite));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.classList.toggle('is-active', isFavorite);
+}
+
+function findRenderedCard(itemId) {
+  const target = String(itemId);
+
+  return (
+    Array.from(itemsList.querySelectorAll('.item-card')).find(
+      (card) => card.dataset.itemId === target,
+    ) ?? null
+  );
+}
+
+function focusAfterCardRefresh(itemId, action) {
+  const card = findRenderedCard(itemId);
+
+  if (!card) {
+    focusItemsHeading();
+    return;
+  }
+
+  const actionButton = action
+    ? card.querySelector(`[data-card-action="${action}"]`)
+    : null;
+
+  if (actionButton instanceof HTMLElement) {
+    actionButton.focus();
+  } else {
+    focusItemsHeading();
+  }
+}
+
+async function handleFavoriteToggle(item, card, button) {
+  if (card.dataset.busy === 'true') return;
+
+  const previousFavorite = Boolean(item.favorite);
+  const nextFavorite = !previousFavorite;
+
+  setCardActionBusy(card, true);
+  item.favorite = nextFavorite;
+  syncFavoriteButton(button, nextFavorite);
+
+  try {
+    await patchItem(item.id, { favorite: nextFavorite });
+    showToast(
+      nextFavorite
+        ? 'Item ditandai sebagai favorit.'
+        : 'Item dihapus dari favorit.',
+    );
+    refreshTagMeta();
+    await fetchItems();
+    focusAfterCardRefresh(item.id, 'favorite');
+  } catch (error) {
+    item.favorite = previousFavorite;
+    syncFavoriteButton(button, previousFavorite);
+    showToast(
+      getActionErrorMessage(error, 'Gagal memperbarui favorit item.'),
+      'error',
+    );
+    setCardActionBusy(card, false);
+  }
+}
+
+async function handleArchiveToggle(item, card, isArchivedView) {
+  if (card.dataset.busy === 'true') return;
+
+  const nextArchived = !isArchivedView;
+
+  setCardActionBusy(card, true);
+
+  try {
+    await patchItem(item.id, { archived: nextArchived });
+    showToast(
+      nextArchived
+        ? 'Item diarsipkan.'
+        : 'Item dikembalikan dari arsip.',
+    );
+    refreshTagMeta();
+    await fetchItems();
+    focusAfterCardRefresh(item.id, 'archive');
+  } catch (error) {
+    showToast(
+      getActionErrorMessage(
+        error,
+        nextArchived
+          ? 'Gagal mengarsipkan item.'
+          : 'Gagal mengembalikan item dari arsip.',
+      ),
+      'error',
+    );
+    setCardActionBusy(card, false);
+  }
+}
+
+async function handleRestoreItem(item, card) {
+  if (card.dataset.busy === 'true') return;
+
+  setCardActionBusy(card, true);
+
+  try {
+    await restoreItem(item.id);
+    showToast('Item dipulihkan dari sampah.');
+    refreshTagMeta();
+    await fetchItems();
+    focusAfterCardRefresh(item.id, 'restore');
+  } catch (error) {
+    showToast(
+      getActionErrorMessage(error, 'Gagal memulihkan item.'),
+      'error',
+    );
+    setCardActionBusy(card, false);
   }
 }
 
@@ -82,6 +247,7 @@ export function createSnippetContent(content, language) {
 export function createItemCard(item) {
   const card = document.createElement('article');
   card.className = 'item-card';
+  card.dataset.itemId = String(item.id ?? '');
 
   const content =
     typeof item.content === 'string' ? item.content : String(item.content ?? '');
@@ -211,47 +377,97 @@ export function createItemCard(item) {
   const actions = document.createElement('div');
   actions.className = 'item-actions';
 
-  if (item.type === 'snippet') {
-    const copyButton = document.createElement('button');
-    copyButton.type = 'button';
-    copyButton.className = 'btn btn-primary btn-sm';
+  const view = state.filters.view;
+  const isTrashView = view === 'trash';
+  const isArchivedView = view === 'archived';
 
-    const copyLabel = document.createElement('span');
-    copyLabel.className = 'btn-label';
-    copyLabel.textContent = 'Copy';
-
-    copyButton.append(createIcon('copy'), copyLabel);
-    copyButton.addEventListener('click', () => {
-      copyText(content, copyButton);
+  if (isTrashView) {
+    const restoreButton = document.createElement('button');
+    restoreButton.type = 'button';
+    restoreButton.className = 'btn btn-secondary btn-sm';
+    restoreButton.dataset.cardAction = 'restore';
+    restoreButton.append(createIcon('refresh'), 'Pulihkan');
+    restoreButton.addEventListener('click', () => {
+      handleRestoreItem(item, card);
     });
-    actions.append(copyButton);
-  } else if (safeUrl) {
-    const openLink = document.createElement('a');
-    openLink.href = safeUrl;
-    openLink.className = 'btn btn-primary btn-sm';
-    openLink.target = '_blank';
-    openLink.rel = 'noopener noreferrer';
-    openLink.append(createIcon('external-link'), 'Buka link');
-    actions.append(openLink);
+    actions.append(restoreButton);
+
+    const permanentButton = document.createElement('button');
+    permanentButton.type = 'button';
+    permanentButton.className = 'btn btn-danger btn-sm';
+    permanentButton.dataset.cardAction = 'delete-permanent';
+    permanentButton.append(createIcon('trash'), 'Hapus permanen');
+    permanentButton.addEventListener('click', () => {
+      callbacks.onDeleteItem?.(item, { permanent: true });
+    });
+    actions.append(permanentButton);
+  } else {
+    if (item.type === 'snippet') {
+      const copyButton = document.createElement('button');
+      copyButton.type = 'button';
+      copyButton.className = 'btn btn-primary btn-sm';
+
+      const copyLabel = document.createElement('span');
+      copyLabel.className = 'btn-label';
+      copyLabel.textContent = 'Copy';
+
+      copyButton.append(createIcon('copy'), copyLabel);
+      copyButton.addEventListener('click', () => {
+        copyText(content, copyButton);
+      });
+      actions.append(copyButton);
+    } else if (safeUrl) {
+      const openLink = document.createElement('a');
+      openLink.href = safeUrl;
+      openLink.className = 'btn btn-primary btn-sm';
+      openLink.target = '_blank';
+      openLink.rel = 'noopener noreferrer';
+      openLink.append(createIcon('external-link'), 'Buka link');
+      actions.append(openLink);
+    }
+
+    const favoriteButton = document.createElement('button');
+    favoriteButton.type = 'button';
+    favoriteButton.className = 'icon-btn item-quick-action favorite-button';
+    favoriteButton.dataset.cardAction = 'favorite';
+    syncFavoriteButton(favoriteButton, Boolean(item.favorite));
+    favoriteButton.append(createIcon('star'));
+    favoriteButton.addEventListener('click', () => {
+      handleFavoriteToggle(item, card, favoriteButton);
+    });
+    actions.append(favoriteButton);
+
+    const archiveButton = document.createElement('button');
+    archiveButton.type = 'button';
+    archiveButton.className = 'btn btn-secondary btn-sm archive-button';
+    archiveButton.dataset.cardAction = 'archive';
+    archiveButton.append(
+      createIcon('archive'),
+      isArchivedView ? 'Kembalikan dari arsip' : 'Arsipkan',
+    );
+    archiveButton.addEventListener('click', () => {
+      handleArchiveToggle(item, card, isArchivedView);
+    });
+    actions.append(archiveButton);
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.className = 'btn btn-secondary btn-sm';
+    editButton.append(createIcon('edit'), 'Edit');
+    editButton.addEventListener('click', () => {
+      callbacks.onEditItem?.(item);
+    });
+    actions.append(editButton);
+
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'btn btn-ghost btn-sm delete-button';
+    deleteButton.append(createIcon('trash'), 'Hapus');
+    deleteButton.addEventListener('click', () => {
+      callbacks.onDeleteItem?.(item);
+    });
+    actions.append(deleteButton);
   }
-
-  const editButton = document.createElement('button');
-  editButton.type = 'button';
-  editButton.className = 'btn btn-secondary btn-sm';
-  editButton.append(createIcon('edit'), 'Edit');
-  editButton.addEventListener('click', () => {
-    callbacks.onEditItem?.(item);
-  });
-  actions.append(editButton);
-
-  const deleteButton = document.createElement('button');
-  deleteButton.type = 'button';
-  deleteButton.className = 'btn btn-ghost btn-sm delete-button';
-  deleteButton.append(createIcon('trash'), 'Hapus');
-  deleteButton.addEventListener('click', () => {
-    callbacks.onDeleteItem?.(item);
-  });
-  actions.append(deleteButton);
 
   footer.append(actions);
   card.append(footer);
@@ -321,6 +537,47 @@ export function renderEmptyState() {
     return;
   }
 
+  const view = state.filters.view;
+
+  if (view === 'favorites') {
+    setItemsStatus('Belum ada item favorit.', 'empty');
+    itemsList.append(
+      createStateBlock({
+        icon: 'star',
+        title: 'Belum ada item favorit',
+        description:
+          'Tandai item dengan ikon bintang agar mudah ditemukan di sini.',
+      }),
+    );
+    return;
+  }
+
+  if (view === 'archived') {
+    setItemsStatus('Arsip masih kosong.', 'empty');
+    itemsList.append(
+      createStateBlock({
+        icon: 'archive',
+        title: 'Arsip masih kosong',
+        description:
+          'Item yang diarsipkan akan muncul di sini dan tetap bisa dikembalikan.',
+      }),
+    );
+    return;
+  }
+
+  if (view === 'trash') {
+    setItemsStatus('Sampah kosong.', 'empty');
+    itemsList.append(
+      createStateBlock({
+        icon: 'trash',
+        title: 'Sampah kosong',
+        description:
+          'Item yang dipindahkan ke sampah akan muncul di sini.',
+      }),
+    );
+    return;
+  }
+
   setItemsStatus('Belum ada item.', 'empty');
   itemsList.append(
     createStateBlock({
@@ -339,6 +596,9 @@ export function renderEmptyState() {
 
 export function renderErrorState(message) {
   itemsList.replaceChildren();
+  currentItems = [];
+  currentTotal = 0;
+  resetLoadMoreUi();
   setItemsStatus('Gagal memuat item.', 'error');
   itemsList.append(
     createStateBlock({
@@ -355,6 +615,9 @@ export function renderErrorState(message) {
 
 export function renderLoadingState() {
   itemsList.replaceChildren();
+  currentItems = [];
+  currentTotal = 0;
+  resetLoadMoreUi();
 
   const fragment = document.createDocumentFragment();
 
@@ -395,62 +658,136 @@ export function focusItemsHeading() {
   itemsHeading.focus();
 }
 
-export function renderItems(items) {
+function resetLoadMoreUi() {
+  loadMoreContainer.hidden = true;
+  loadMore.disabled = false;
+  loadMore.textContent = 'Muat lebih banyak';
+  loadMore.removeAttribute('aria-busy');
+  loadMoreError.textContent = '';
+  loadMoreError.hidden = true;
+}
+
+function setLoadMoreLoading() {
+  loadMore.disabled = true;
+  loadMore.textContent = 'Memuat…';
+  loadMore.setAttribute('aria-busy', 'true');
+  loadMoreError.textContent = '';
+  loadMoreError.hidden = true;
+}
+
+function updateLoadMoreVisibility() {
+  const hasMore = currentItems.length > 0 && currentItems.length < currentTotal;
+
+  loadMoreContainer.hidden = !hasMore;
+  loadMore.disabled = false;
+  loadMore.textContent = 'Muat lebih banyak';
+  loadMore.removeAttribute('aria-busy');
+}
+
+function updateItemsCountStatus() {
+  setItemsStatus(
+    `Menampilkan ${currentItems.length} dari ${currentTotal} item`,
+  );
+}
+
+export function renderItems(items, total = items.length) {
   itemsList.replaceChildren();
+  currentItems = items;
+  currentTotal = total;
 
   if (items.length === 0) {
+    resetLoadMoreUi();
     renderEmptyState();
     return;
   }
 
-  setItemsStatus(`${items.length} item`);
+  updateItemsCountStatus();
 
   items.forEach((item) => {
     itemsList.append(createItemCard(item));
   });
+
+  updateLoadMoreVisibility();
 }
 
-let itemsAbortController = null;
+export async function fetchItems({ append = false } = {}) {
+  if (append && (loadMoreInFlight || currentItems.length === 0)) return;
 
-export async function fetchItems() {
   if (itemsAbortController) {
     itemsAbortController.abort();
   }
 
   const controller = new AbortController();
   itemsAbortController = controller;
+  const offset = append ? currentItems.length : 0;
 
-  setItemsStatus('Memuat item…');
-  renderLoadingState();
-  itemsList.setAttribute('aria-busy', 'true');
+  if (append) {
+    loadMoreInFlight = true;
+    setLoadMoreLoading();
+    itemsList.setAttribute('aria-busy', 'true');
+  } else {
+    setItemsStatus('Memuat item…');
+    renderLoadingState();
+    itemsList.setAttribute('aria-busy', 'true');
+  }
 
   try {
-    const { items } = await fetchItemsRequest(state.filters, {
-      signal: controller.signal,
-    });
+    const { items, total } = await fetchItemsRequest(
+      { ...state.filters, limit: PAGE_SIZE, offset },
+      { signal: controller.signal },
+    );
 
     if (controller !== itemsAbortController) return;
 
-    renderItems(items);
+    if (append) {
+      if (items.length === 0) {
+        currentTotal = total;
+        updateItemsCountStatus();
+        updateLoadMoreVisibility();
+        loadMoreContainer.hidden = true;
+        return;
+      }
+
+      currentItems = currentItems.concat(items);
+      currentTotal = total;
+      items.forEach((item) => {
+        itemsList.append(createItemCard(item));
+      });
+      updateItemsCountStatus();
+      updateLoadMoreVisibility();
+      return;
+    }
+
+    renderItems(items, total);
   } catch (error) {
     if (error?.name === 'AbortError' || controller !== itemsAbortController) {
       return;
     }
 
-    if (error instanceof TypeError) {
-      renderErrorState(
-        'Tidak dapat terhubung ke server. Pastikan backend berjalan, lalu coba lagi.',
-      );
+    const message =
+      error instanceof TypeError
+        ? 'Tidak dapat terhubung ke server. Pastikan backend berjalan, lalu coba lagi.'
+        : error instanceof Error
+          ? error.message
+          : 'Gagal memuat item.';
+
+    if (append) {
+      showToast(message, 'error');
+      updateLoadMoreVisibility();
+      loadMoreError.textContent = message;
+      loadMoreError.hidden = false;
       return;
     }
 
-    renderErrorState(
-      error instanceof Error ? error.message : 'Gagal memuat item.',
-    );
+    renderErrorState(message);
   } finally {
     if (controller === itemsAbortController) {
       itemsList.removeAttribute('aria-busy');
       itemsAbortController = null;
+    }
+
+    if (append) {
+      loadMoreInFlight = false;
     }
   }
 }

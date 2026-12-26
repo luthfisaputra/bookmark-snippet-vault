@@ -4,6 +4,7 @@ import {
   resetFiltersButton,
   searchClear,
   searchInput,
+  sortFilter,
   tagFilter,
   tagFilterButton,
   tagFilterButtonLabel,
@@ -14,6 +15,7 @@ import {
   tagPopoverSearch,
   tagPopoverSearchWrap,
   typeFilterInputs,
+  viewFilterInputs,
 } from './dom.js';
 import { state, resetFiltersState } from './state.js';
 import { cleanTag } from './utils.js';
@@ -22,6 +24,20 @@ import { fetchItems } from './items.js';
 
 let searchTimer;
 let onRequestTagRefresh = null;
+
+const VIEW_LABELS = {
+  active: 'Aktif',
+  favorites: 'Favorit',
+  archived: 'Arsip',
+  trash: 'Sampah',
+};
+
+const SORT_LABELS = {
+  newest: 'Terbaru',
+  oldest: 'Terlama',
+  title: 'Judul A–Z',
+  updated: 'Terakhir diperbarui',
+};
 
 export function filterByTagFromCard(tag) {
   if (state.filters.tag.toLowerCase() !== tag.toLowerCase()) {
@@ -33,17 +49,24 @@ export function filterByTagFromCard(tag) {
 }
 
 function hasActiveFilters() {
-  return Boolean(state.filters.search || state.filters.type || state.filters.tag);
+  const { search, type, tag, view, sort } = state.filters;
+  return Boolean(
+    search || type || tag || view !== 'active' || sort !== 'newest',
+  );
 }
 
 function readFiltersFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const type = params.get('type');
+  const view = params.get('view');
+  const sort = params.get('sort');
 
   return {
     search: (params.get('q') ?? '').trim(),
     type: type === 'bookmark' || type === 'snippet' ? type : '',
     tag: cleanTag(params.get('tag') ?? ''),
+    view: Object.hasOwn(VIEW_LABELS, view) ? view : 'active',
+    sort: Object.hasOwn(SORT_LABELS, sort) ? sort : 'newest',
   };
 }
 
@@ -54,6 +77,12 @@ function syncUrl() {
   if (search) params.set('q', search);
   if (state.filters.type) params.set('type', state.filters.type);
   if (state.filters.tag) params.set('tag', state.filters.tag);
+  if (state.filters.view !== 'active') {
+    params.set('view', state.filters.view);
+  }
+  if (state.filters.sort !== 'newest') {
+    params.set('sort', state.filters.sort);
+  }
 
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
@@ -101,7 +130,7 @@ function createFilterChip(label, removeLabel, onRemove) {
 function renderActiveFilterChips() {
   filterChips.replaceChildren();
 
-  const { search, type, tag } = state.filters;
+  const { search, type, tag, view, sort } = state.filters;
 
   if (search) {
     filterChips.append(
@@ -136,6 +165,36 @@ function renderActiveFilterChips() {
     );
   }
 
+  if (view !== 'active') {
+    filterChips.append(
+      createFilterChip(
+        `Tampilan: ${VIEW_LABELS[view]}`,
+        'Kembali ke tampilan aktif',
+        () => {
+          state.filters.view = 'active';
+          syncViewFilterControls();
+          applyFiltersNow();
+          viewFilterInputs.find((input) => input.checked)?.focus();
+        },
+      ),
+    );
+  }
+
+  if (sort !== 'newest') {
+    filterChips.append(
+      createFilterChip(
+        `Urutan: ${SORT_LABELS[sort]}`,
+        'Kembalikan urutan ke terbaru',
+        () => {
+          state.filters.sort = 'newest';
+          syncSortFilterControl();
+          applyFiltersNow();
+          sortFilter.focus();
+        },
+      ),
+    );
+  }
+
   activeFilters.hidden = !hasActiveFilters();
 }
 
@@ -143,6 +202,16 @@ function syncTypeFilterControls() {
   typeFilterInputs.forEach((input) => {
     input.checked = input.value === state.filters.type;
   });
+}
+
+function syncViewFilterControls() {
+  viewFilterInputs.forEach((input) => {
+    input.checked = input.value === state.filters.view;
+  });
+}
+
+function syncSortFilterControl() {
+  sortFilter.value = state.filters.sort;
 }
 
 function updateFilterUi() {
@@ -154,6 +223,8 @@ function updateFilterUi() {
 function syncFilterControls() {
   searchInput.value = state.filters.search;
   syncTypeFilterControls();
+  syncViewFilterControls();
+  syncSortFilterControl();
   updateFilterUi();
 }
 
@@ -343,6 +414,22 @@ export function initFilters({ onRequestTagRefresh: handler } = {}) {
       state.filters.type = input.value;
       applyFiltersNow();
     });
+  });
+
+  viewFilterInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+
+      state.filters.view = input.value;
+      applyFiltersNow();
+    });
+  });
+
+  sortFilter.addEventListener('change', () => {
+    state.filters.sort = Object.hasOwn(SORT_LABELS, sortFilter.value)
+      ? sortFilter.value
+      : 'newest';
+    applyFiltersNow();
   });
 
   tagFilterButton.addEventListener('click', () => {

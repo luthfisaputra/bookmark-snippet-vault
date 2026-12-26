@@ -135,6 +135,16 @@
           d="M12 3c2.5 2.4 4 5.5 4 9s-1.5 6.6-4 9c-2.5-2.4-4-5.5-4-9s1.5-6.6 4-9Z"
         />
       </symbol>
+      <symbol id="icon-star" viewBox="0 0 24 24">
+        <path
+          d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z"
+        />
+      </symbol>
+      <symbol id="icon-archive" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="4" rx="1" />
+        <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
+        <path d="M10 12h4" />
+      </symbol>
     </svg>
 
     <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
@@ -244,6 +254,42 @@
 
     <main class="app-shell">
       <section class="toolbar" role="search" aria-label="Pencarian dan filter">
+        <div class="toolbar-controls">
+          <fieldset class="view-filter" id="view-filter">
+            <legend class="visually-hidden">Tampilan daftar</legend>
+            <div class="segmented segmented--filter segmented--view">
+              <label class="segment">
+                <input type="radio" name="view-filter" value="active" checked />
+                <span class="segment-label">Aktif</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="view-filter" value="favorites" />
+                <span class="segment-label">Favorit</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="view-filter" value="archived" />
+                <span class="segment-label">Arsip</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="view-filter" value="trash" />
+                <span class="segment-label">Sampah</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="sort-field">
+            <label class="visually-hidden" for="sort-filter"
+              >Urutkan daftar</label
+            >
+            <select id="sort-filter" name="sort">
+              <option value="newest">Terbaru</option>
+              <option value="oldest">Terlama</option>
+              <option value="title">Judul A–Z</option>
+              <option value="updated">Terakhir diperbarui</option>
+            </select>
+          </div>
+        </div>
+
         <div class="toolbar-row">
           <div class="search-field">
             <label class="visually-hidden" for="search-input">Cari item</label>
@@ -361,6 +407,17 @@
           </p>
         </div>
         <div id="items-list" class="items-list"></div>
+        <div class="load-more" id="load-more-container" hidden>
+          <button type="button" class="btn btn-secondary" id="load-more">
+            Muat lebih banyak
+          </button>
+          <p
+            class="load-more-error"
+            id="load-more-error"
+            role="alert"
+            hidden
+          ></p>
+        </div>
       </section>
     </main>
 
@@ -612,10 +669,10 @@
           <svg class="icon"><use href="#icon-trash" /></svg>
         </span>
         <div class="confirm-text">
-          <h2 id="delete-dialog-title">Hapus item?</h2>
+          <h2 id="delete-dialog-title">Pindahkan ke sampah?</h2>
           <p id="delete-dialog-message" class="confirm-message"></p>
           <p id="delete-dialog-hint" class="confirm-hint">
-            Tindakan ini tidak dapat dibatalkan.
+            Item masih bisa dipulihkan dari Sampah.
           </p>
           <div
             id="delete-error"
@@ -635,7 +692,7 @@
           </button>
           <button type="button" class="btn btn-danger" id="delete-confirm">
             <svg class="icon" aria-hidden="true"><use href="#icon-trash" /></svg>
-            <span id="delete-confirm-label">Hapus item</span>
+            <span id="delete-confirm-label">Pindahkan ke sampah</span>
           </button>
         </div>
       </footer>

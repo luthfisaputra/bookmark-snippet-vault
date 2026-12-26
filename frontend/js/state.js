@@ -9,6 +9,7 @@ export const state = {
   titleFetchTimer: null,
   titleFetchPending: false,
   pendingDeleteItem: null,
+  pendingDeleteMode: 'trash',
   isDeleting: false,
   activeType: 'bookmark',
   tags: [],
@@ -19,9 +20,17 @@ export const state = {
     search: '',
     type: '',
     tag: '',
+    view: 'active',
+    sort: 'newest',
   },
 };
 
 export function resetFiltersState() {
-  state.filters = { search: '', type: '', tag: '' };
+  state.filters = {
+    search: '',
+    type: '',
+    tag: '',
+    view: 'active',
+    sort: 'newest',
+  };
 }

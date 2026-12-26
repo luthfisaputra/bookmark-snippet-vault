@@ -3,8 +3,13 @@ const FOCUSABLE_SELECTOR =
 
 export let itemsStatus;
 export let itemsList;
+export let loadMoreContainer;
+export let loadMore;
+export let loadMoreError;
 export let searchInput;
 export let searchClear;
+export let viewFilterInputs;
+export let sortFilter;
 export let typeFilterInputs;
 export let tagFilter;
 export let tagFilterButton;
@@ -34,7 +39,9 @@ export let discardCancel;
 export let discardConfirm;
 
 export let deleteDialog;
+export let deleteDialogTitle;
 export let deleteDialogMessage;
+export let deleteDialogHint;
 export let deleteError;
 export let deleteCancel;
 export let deleteConfirm;
@@ -74,8 +81,15 @@ export let toastRegion;
 export function initDom() {
   itemsStatus = document.querySelector('#items-status');
   itemsList = document.querySelector('#items-list');
+  loadMoreContainer = document.querySelector('#load-more-container');
+  loadMore = document.querySelector('#load-more');
+  loadMoreError = document.querySelector('#load-more-error');
   searchInput = document.querySelector('#search-input');
   searchClear = document.querySelector('#search-clear');
+  viewFilterInputs = Array.from(
+    document.querySelectorAll('input[name="view-filter"]'),
+  );
+  sortFilter = document.querySelector('#sort-filter');
   typeFilterInputs = Array.from(
     document.querySelectorAll('input[name="type-filter"]'),
   );
@@ -107,7 +121,9 @@ export function initDom() {
   discardConfirm = document.querySelector('#discard-confirm');
 
   deleteDialog = document.querySelector('#delete-dialog');
+  deleteDialogTitle = document.querySelector('#delete-dialog-title');
   deleteDialogMessage = document.querySelector('#delete-dialog-message');
+  deleteDialogHint = document.querySelector('#delete-dialog-hint');
   deleteError = document.querySelector('#delete-error');
   deleteCancel = document.querySelector('#delete-cancel');
   deleteConfirm = document.querySelector('#delete-confirm');

@@ -3,7 +3,9 @@ import {
   deleteConfirm,
   deleteConfirmLabel,
   deleteDialog,
+  deleteDialogHint,
   deleteDialogMessage,
+  deleteDialogTitle,
   deleteError,
 } from './dom.js';
 import { state } from './state.js';
@@ -13,10 +15,35 @@ import { addBackdropClose, trapDialogFocus } from './dialogs.js';
 import { fetchItems, focusItemsHeading } from './items.js';
 import { refreshTagMeta } from './tags.js';
 
-function setDeleteDialogBusy(isBusy) {
+const DELETE_MODES = {
+  trash: {
+    title: 'Pindahkan ke sampah?',
+    hint: 'Item masih bisa dipulihkan dari Sampah.',
+    confirmLabel: 'Pindahkan ke sampah',
+    busyLabel: 'Memindahkan…',
+    successToast: 'Item dipindahkan ke sampah.',
+  },
+  permanent: {
+    title: 'Hapus permanen item?',
+    hint: 'Tindakan ini tidak dapat dibatalkan.',
+    confirmLabel: 'Hapus permanen',
+    busyLabel: 'Menghapus…',
+    successToast: 'Item dihapus permanen.',
+  },
+};
+
+function getDeleteModeConfig(mode = state.pendingDeleteMode) {
+  return DELETE_MODES[mode] ?? DELETE_MODES.trash;
+}
+
+function setDeleteDialogBusy(isBusy, mode = state.pendingDeleteMode) {
+  const config = getDeleteModeConfig(mode);
+
   deleteConfirm.disabled = isBusy;
   deleteCancel.disabled = isBusy;
-  deleteConfirmLabel.textContent = isBusy ? 'Menghapus…' : 'Hapus item';
+  deleteConfirmLabel.textContent = isBusy
+    ? config.busyLabel
+    : config.confirmLabel;
 
   if (isBusy) {
     deleteDialog.setAttribute('aria-busy', 'true');
@@ -25,13 +52,29 @@ function setDeleteDialogBusy(isBusy) {
   }
 }
 
-export function openDeleteDialog(item) {
+function applyDeleteDialogMode(mode) {
+  const config = getDeleteModeConfig(mode);
+
+  deleteDialog.dataset.mode = mode;
+  deleteDialogTitle.textContent = config.title;
+  deleteDialogHint.textContent = config.hint;
+  deleteConfirmLabel.textContent = config.confirmLabel;
+}
+
+export function openDeleteDialog(item, { permanent = false } = {}) {
   if (deleteDialog.open) return;
 
+  const mode = permanent === true ? 'permanent' : 'trash';
+
   state.pendingDeleteItem = item;
+  state.pendingDeleteMode = mode;
   deleteError.textContent = '';
   deleteError.hidden = true;
-  deleteDialogMessage.textContent = `Item "${item.title}" akan dihapus dari vault.`;
+  deleteDialogMessage.textContent =
+    mode === 'permanent'
+      ? `Item "${item.title}" akan dihapus permanen.`
+      : `Item "${item.title}" akan dipindahkan ke sampah.`;
+  applyDeleteDialogMode(mode);
   deleteDialog.showModal();
   deleteCancel.focus();
 }
@@ -45,19 +88,23 @@ async function confirmDeleteItem() {
   const item = state.pendingDeleteItem;
   if (!item || state.isDeleting) return;
 
+  const mode = state.pendingDeleteMode;
+  const permanent = mode === 'permanent';
+  const config = getDeleteModeConfig(mode);
+
   state.isDeleting = true;
-  setDeleteDialogBusy(true);
+  setDeleteDialogBusy(true, mode);
   deleteError.textContent = '';
   deleteError.hidden = true;
 
   let showInlineError = false;
 
   try {
-    await deleteItem(item.id);
+    await deleteItem(item.id, { permanent });
 
     state.pendingDeleteItem = null;
     deleteDialog.close();
-    showToast('Item berhasil dihapus.');
+    showToast(config.successToast);
     fetchItems();
     refreshTagMeta();
     focusItemsHeading();
@@ -81,7 +128,7 @@ async function confirmDeleteItem() {
     }
   } finally {
     state.isDeleting = false;
-    setDeleteDialogBusy(false);
+    setDeleteDialogBusy(false, mode);
 
     if (showInlineError && deleteDialog.open) {
       deleteCancel.focus();
@@ -107,12 +154,14 @@ export function initDeleteDialog() {
 
   deleteDialog.addEventListener('close', () => {
     state.pendingDeleteItem = null;
+    state.pendingDeleteMode = 'trash';
     state.isDeleting = false;
     deleteError.textContent = '';
     deleteError.hidden = true;
     deleteConfirm.disabled = false;
     deleteCancel.disabled = false;
-    deleteConfirmLabel.textContent = 'Hapus item';
+    deleteDialog.dataset.mode = 'trash';
+    deleteConfirmLabel.textContent = DELETE_MODES.trash.confirmLabel;
     deleteDialog.removeAttribute('aria-busy');
   });
 }
