@@ -5,6 +5,7 @@ const config = require('./config');
 const itemsRouter = require('./routes/items');
 const tagsRouter = require('./routes/tags');
 const linkPreviewRouter = require('./routes/linkPreview');
+const backupRouter = require('./routes/backup');
 
 const app = express();
 
@@ -17,11 +18,12 @@ if (config.corsOrigins.length > 0) {
   );
 }
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 app.use('/api/items', itemsRouter);
 app.use('/api/tags', tagsRouter);
 app.use('/api/link-preview', linkPreviewRouter);
+app.use('/api/backup', backupRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
