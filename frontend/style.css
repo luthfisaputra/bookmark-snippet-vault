@@ -1,3 +1,22 @@
+/* ==========================================================================
+   Bookmark & Snippet Vault — style.css
+
+   Daftar isi:
+   1. Variabel tema (terang & gelap)
+   2. Dasar & utilitas (SVG sprite, ikon, focus)
+   3. Header & pemilih tema
+   4. Layout & tombol
+   5. Formulir
+   6. Toolbar: pencarian, filter tipe, filter tag
+   7. Chip filter aktif
+   8. Daftar item (skeleton, state kosong/error, kartu item, preview)
+   9. Modal & prompt perubahan belum disimpan
+   10. Dialog konfirmasi hapus
+   11. Fieldset segmented & input tag
+   12. Toast
+   13. Responsif
+   ========================================================================== */
+
 :root {
   color-scheme: light;
   --canvas: #f5f7fb;
