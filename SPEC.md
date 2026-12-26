@@ -127,7 +127,7 @@ Konfigurasi tidak valid membuat server gagal cepat dengan pesan error yang jelas
 - Runner: `node:test` (bawaan Node.js) + `supertest`.
 - Database test terpisah: `bookmark_vault_test` (bisa diganti via `TEST_PGDATABASE`). Script `npm test` membuat DB test bila belum ada dan menjalankan migrasi sebelum tes.
 - Cakupan: validasi/CRUD lama, field baru, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, serta validasi dan parser `link-preview` tanpa jaringan.
-- CI: `.github/workflows/ci.yml` menjalankan `npm ci` dan `npm test` dengan service PostgreSQL 16.
+- CI: `.github/workflows/ci.yml` menjalankan `npm ci` dan `npm test` dengan service PostgreSQL 16, serta `npm run check` di `frontend/` untuk memeriksa sintaks modul JavaScript.
 
 ## 7. Struktur Folder
 ```text
@@ -163,7 +163,23 @@ bookmark-snippet-vault/
 ├── frontend/
 │   ├── index.html
 │   ├── style.css
-│   └── app.js
+│   ├── package.json          # {"type":"module"} + script cek sintaks
+│   └── js/
+│       ├── main.js           # entry: import & init semua fitur
+│       ├── dom.js            # referensi elemen DOM terpusat
+│       ├── state.js          # state bersama
+│       ├── api.js            # endpoint + fetch wrapper
+│       ├── utils.js          # helper murni
+│       ├── theme.js          # mode terang/gelap & sinkronisasi tema
+│       ├── ui.js             # createIcon, showToast, copyText
+│       ├── dialogs.js        # focus trap, backdrop close, helper dialog
+│       ├── preview.js        # deteksi platform, cache, preview video/link
+│       ├── items.js          # fetch + render daftar, kartu, state block
+│       ├── filters.js        # cari, filter tipe/tag, popover, chip, sinkron URL
+│       ├── tags.js           # metadata tag global (counts & knownTags)
+│       ├── item-form.js      # modal tambah/edit, validasi, input tag, dirty guard
+│       ├── title-autofill.js # autofill judul bookmark & tombol "Ambil judul"
+│       └── delete-dialog.js  # dialog hapus & confirmDeleteItem
 ├── docker-compose.yml
 ├── init.sql
 ├── README.md
