@@ -334,7 +334,7 @@ function renderTagOptions() {
   });
 }
 
-function openTagPopover() {
+export function openTagPopover() {
   tagPopoverSearch.value = '';
   renderTagOptions();
   tagPopover.hidden = false;
@@ -351,7 +351,7 @@ function openTagPopover() {
   }
 }
 
-function closeTagPopover({ restoreFocus = false } = {}) {
+export function closeTagPopover({ restoreFocus = false } = {}) {
   if (tagPopover.hidden) return;
 
   tagPopover.hidden = true;
@@ -383,6 +383,22 @@ export function refreshTagPopoverOptions() {
   if (!tagPopover.hidden) {
     renderTagOptions();
   }
+}
+
+export function applyTagChangeToActiveFilter(oldTag, newTag) {
+  const activeTag = state.filters.tag;
+  if (
+    !activeTag ||
+    typeof oldTag !== 'string' ||
+    activeTag.toLowerCase() !== oldTag.toLowerCase()
+  ) {
+    return false;
+  }
+
+  state.filters.tag = newTag;
+  updateFilterUi();
+  syncUrl();
+  return true;
 }
 
 export function initFilters({ onRequestTagRefresh: handler } = {}) {
@@ -462,7 +478,11 @@ export function initFilters({ onRequestTagRefresh: handler } = {}) {
     if (
       !tagPopover.hidden &&
       event.target instanceof Node &&
-      !tagFilter.contains(event.target)
+      !tagFilter.contains(event.target) &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('dialog[open]')
+      )
     ) {
       closeTagPopover();
     }

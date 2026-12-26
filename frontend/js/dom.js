@@ -20,6 +20,7 @@ export let tagPopoverSearchWrap;
 export let tagPopoverSearch;
 export let tagOptions;
 export let tagPopoverEmpty;
+export let tagManagerOpen;
 export let activeFilters;
 export let filterChips;
 export let resetFiltersButton;
@@ -46,6 +47,24 @@ export let deleteError;
 export let deleteCancel;
 export let deleteConfirm;
 export let deleteConfirmLabel;
+
+export let tagManagerDialog;
+export let tagManagerClose;
+export let tagManagerDone;
+export let tagManagerList;
+export let tagManagerEmpty;
+
+export let exportBackupButton;
+export let importBackupButton;
+export let importDialog;
+export let importForm;
+export let importDialogClose;
+export let importFile;
+export let importModeInputs;
+export let importReplaceWarning;
+export let importError;
+export let importCancel;
+export let importSubmit;
 
 export let themePicker;
 export let themeButton;
@@ -102,6 +121,7 @@ export function initDom() {
   tagPopoverSearch = document.querySelector('#tag-popover-search');
   tagOptions = document.querySelector('#tag-options');
   tagPopoverEmpty = document.querySelector('#tag-popover-empty');
+  tagManagerOpen = document.querySelector('#tag-manager-open');
   activeFilters = document.querySelector('#active-filters');
   filterChips = document.querySelector('#filter-chips');
   resetFiltersButton = document.querySelector('#reset-filters');
@@ -128,6 +148,26 @@ export function initDom() {
   deleteCancel = document.querySelector('#delete-cancel');
   deleteConfirm = document.querySelector('#delete-confirm');
   deleteConfirmLabel = document.querySelector('#delete-confirm-label');
+
+  tagManagerDialog = document.querySelector('#tag-manager-dialog');
+  tagManagerClose = document.querySelector('#tag-manager-close');
+  tagManagerDone = document.querySelector('#tag-manager-done');
+  tagManagerList = document.querySelector('#tag-manager-list');
+  tagManagerEmpty = document.querySelector('#tag-manager-empty');
+
+  exportBackupButton = document.querySelector('#export-backup');
+  importBackupButton = document.querySelector('#import-backup');
+  importDialog = document.querySelector('#import-dialog');
+  importForm = document.querySelector('#import-form');
+  importDialogClose = document.querySelector('#import-dialog-close');
+  importFile = document.querySelector('#import-file');
+  importModeInputs = Array.from(
+    document.querySelectorAll('input[name="import-mode"]'),
+  );
+  importReplaceWarning = document.querySelector('#import-replace-warning');
+  importError = document.querySelector('#import-error');
+  importCancel = document.querySelector('#import-cancel');
+  importSubmit = document.querySelector('#import-submit');
 
   themePicker = document.querySelector('#theme-picker');
   themeButton = document.querySelector('#theme-button');

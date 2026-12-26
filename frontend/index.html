@@ -145,6 +145,16 @@
         <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
         <path d="M10 12h4" />
       </symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24">
+        <path d="M12 4v11" />
+        <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+        <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
+      </symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24">
+        <path d="M12 15V4" />
+        <path d="m7.5 8.5 4.5-4.5 4.5 4.5" />
+        <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
+      </symbol>
     </svg>
 
     <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
@@ -244,9 +254,37 @@
             </div>
           </div>
 
-          <button type="button" class="btn btn-primary" id="open-add-item">
+          <button
+            type="button"
+            class="btn btn-secondary header-action-btn"
+            id="export-backup"
+            aria-label="Ekspor backup JSON"
+            title="Ekspor backup JSON"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-download" /></svg>
+            <span class="btn-label">Ekspor</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-secondary header-action-btn"
+            id="import-backup"
+            aria-label="Impor backup JSON"
+            title="Impor backup JSON"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-upload" /></svg>
+            <span class="btn-label">Impor</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-primary header-action-btn"
+            id="open-add-item"
+            aria-label="Tambah item"
+            title="Tambah item"
+          >
             <svg class="icon" aria-hidden="true"><use href="#icon-plus" /></svg>
-            <span>Tambah item</span>
+            <span class="btn-label">Tambah item</span>
           </button>
         </div>
       </div>
@@ -386,6 +424,18 @@
                 aria-label="Daftar tag"
               ></div>
               <p class="tag-popover-empty" id="tag-popover-empty" hidden></p>
+              <div class="tag-popover-footer">
+                <button
+                  type="button"
+                  class="link-button tag-popover-manage"
+                  id="tag-manager-open"
+                >
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#icon-tag" />
+                  </svg>
+                  <span>Kelola tag</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -696,6 +746,139 @@
           </button>
         </div>
       </footer>
+    </dialog>
+
+    <dialog
+      id="tag-manager-dialog"
+      class="modal modal--tag-manager"
+      aria-labelledby="tag-manager-heading"
+      aria-describedby="tag-manager-subtitle"
+    >
+      <header class="modal-header">
+        <div>
+          <h2 id="tag-manager-heading">Kelola tag</h2>
+          <p id="tag-manager-subtitle" class="modal-subtitle">
+            Ganti nama atau hapus tag dari semua item.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="tag-manager-close"
+          aria-label="Tutup dialog kelola tag"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <p class="tag-manager-empty" id="tag-manager-empty" hidden></p>
+        <ul class="tag-manager-list" id="tag-manager-list"></ul>
+      </div>
+      <footer class="modal-footer">
+        <span class="modal-shortcut" aria-hidden="true">
+          <kbd>Esc</kbd> tutup
+        </span>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="tag-manager-done">
+            Selesai
+          </button>
+        </div>
+      </footer>
+    </dialog>
+
+    <dialog
+      id="import-dialog"
+      class="modal modal--import"
+      aria-labelledby="import-dialog-heading"
+      aria-describedby="import-dialog-subtitle"
+    >
+      <form id="import-form" class="modal-form" novalidate>
+        <header class="modal-header">
+          <div>
+            <h2 id="import-dialog-heading">Impor backup</h2>
+            <p id="import-dialog-subtitle" class="modal-subtitle">
+              Pulihkan item dari file backup JSON.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="icon-btn"
+            id="import-dialog-close"
+            aria-label="Tutup dialog impor"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div id="import-error" class="form-alert" role="alert" hidden></div>
+
+          <div class="form-field">
+            <label for="import-file">File backup JSON</label>
+            <input
+              id="import-file"
+              class="import-file-input"
+              name="file"
+              type="file"
+              accept=".json,application/json"
+              required
+              aria-describedby="import-file-hint"
+            />
+            <p class="field-hint" id="import-file-hint">
+              Pilih file hasil ekspor dari Vault (format JSON).
+            </p>
+          </div>
+
+          <fieldset class="form-field type-fieldset">
+            <legend class="field-label">Mode impor</legend>
+            <div class="segmented">
+              <label class="segment">
+                <input
+                  type="radio"
+                  name="import-mode"
+                  value="merge"
+                  checked
+                />
+                <span class="segment-label">Gabungkan</span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="import-mode" value="replace" />
+                <span class="segment-label">Ganti semua</span>
+              </label>
+            </div>
+            <p class="field-hint" id="import-mode-hint">
+              Gabungkan menambah item tanpa menghapus data lama. Ganti semua
+              menghapus seluruh data lama lebih dulu.
+            </p>
+            <p
+              class="import-warning"
+              id="import-replace-warning"
+              role="alert"
+              hidden
+            >
+              Peringatan: mode ganti semua akan menghapus semua data lama dan
+              tidak dapat dibatalkan.
+            </p>
+          </fieldset>
+        </div>
+
+        <footer class="modal-footer">
+          <span class="modal-shortcut" aria-hidden="true">
+            <kbd>Esc</kbd> batal
+          </span>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" id="import-cancel">
+              Batal
+            </button>
+            <button type="submit" class="btn btn-primary" id="import-submit">
+              <svg class="icon" aria-hidden="true">
+                <use href="#icon-upload" />
+              </svg>
+              <span class="btn-label">Impor</span>
+            </button>
+          </div>
+        </footer>
+      </form>
     </dialog>
 
     <div id="toast-region" class="toast-region"></div>

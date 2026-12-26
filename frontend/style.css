@@ -1005,6 +1005,25 @@ textarea {
   text-align: center;
 }
 
+.tag-popover-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tag-popover-manage {
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+
+.tag-popover-manage .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
 /* Active filter chips */
 
 .active-filters {
@@ -1942,6 +1961,188 @@ kbd {
   margin-top: 12px;
 }
 
+/* Tag manager dialog */
+
+.modal--tag-manager {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.tag-manager-empty {
+  margin: 0;
+  padding: 20px 8px;
+  color: var(--text-faint);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.tag-manager-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-manager-item {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.tag-manager-item[aria-busy="true"] {
+  opacity: 0.72;
+}
+
+.tag-manager-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tag-manager-info {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tag-manager-name {
+  min-width: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tag-manager-count {
+  flex: 0 0 auto;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--neutral-chip);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.tag-manager-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-manager-delete {
+  color: var(--danger);
+}
+
+.tag-manager-delete:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.tag-manager-edit {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tag-manager-edit-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tag-manager-edit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-manager-edit-controls input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.tag-manager-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+}
+
+.tag-manager-confirm-text {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tag-manager-confirm .tag-manager-actions {
+  justify-content: flex-end;
+}
+
+/* Import dialog */
+
+.modal--import {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.import-file-input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.import-file-input::file-selector-button {
+  min-height: 32px;
+  margin-right: 10px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.import-file-input::file-selector-button:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-subtle);
+}
+
+.import-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 /* Fieldset segmented control */
 
 .type-fieldset {
@@ -2291,6 +2492,16 @@ kbd {
 
   .header-actions {
     gap: 6px;
+  }
+
+  .header-action-btn {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .header-action-btn .btn-label {
+    display: none;
   }
 
   .theme-menu {

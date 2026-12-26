@@ -22,6 +22,8 @@ import {
   updateTitleFetchButton,
 } from './title-autofill.js';
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
+import { initTagManager, syncTagManagerList } from './tag-manager.js';
+import { initBackup } from './backup.js';
 
 function initApp() {
   initDom();
@@ -42,10 +44,12 @@ function initApp() {
         renderTagSuggestions();
       }
       refreshTagPopoverOptions();
+      syncTagManagerList();
     },
   });
 
   initFilters({ onRequestTagRefresh: refreshTagMeta });
+  initTagManager();
 
   initItemForm({
     onTypeChange: handleBookmarkAutofillInput,
@@ -54,6 +58,7 @@ function initApp() {
   });
   initTitleAutofill();
   initDeleteDialog();
+  initBackup();
 
   initTheme();
   initThemeControls();
