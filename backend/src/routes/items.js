@@ -27,7 +27,7 @@ function parseBoolean(value, fieldName) {
 }
 
 function parseOptionalFields(body) {
-  const { favorite, archived, language } = body ?? {};
+  const { favorite, archived, language, notes } = body ?? {};
   const result = {};
 
   if (favorite !== undefined) {
@@ -57,6 +57,20 @@ function parseOptionalFields(body) {
         return { error: 'Language must be 30 characters or fewer.' };
       }
       result.language = trimmed || null;
+    }
+  }
+
+  if (notes !== undefined) {
+    if (notes === null) {
+      result.notes = null;
+    } else if (typeof notes !== 'string') {
+      return { error: 'Notes must be a string or null.' };
+    } else {
+      const trimmed = notes.trim();
+      if (trimmed.length > 1000) {
+        return { error: 'Notes must be 1000 characters or fewer.' };
+      }
+      result.notes = trimmed || null;
     }
   }
 
@@ -339,9 +353,10 @@ router.put('/:id', async (req, res) => {
     return res.status(400).json({ error: parsed.error });
   }
 
-  const { title, type, content, tags, favorite, archived, language } =
+  const { title, type, content, tags, favorite, archived, language, notes } =
     parsed.value;
   const hasLanguage = language !== undefined;
+  const hasNotes = notes !== undefined;
 
   try {
     const result = await pool.query(
@@ -352,8 +367,9 @@ router.put('/:id', async (req, res) => {
            tags = $4,
            favorite = COALESCE($5::boolean, favorite),
            archived = COALESCE($6::boolean, archived),
-           language = CASE WHEN $7::boolean THEN $8::varchar(30) ELSE language END
-       WHERE id = $9
+           language = CASE WHEN $7::boolean THEN $8::varchar(30) ELSE language END,
+           notes = CASE WHEN $9::boolean THEN $10::text ELSE notes END
+       WHERE id = $11
        RETURNING *`,
       [
         title,
@@ -364,6 +380,8 @@ router.put('/:id', async (req, res) => {
         archived ?? null,
         hasLanguage,
         language ?? null,
+        hasNotes,
+        notes ?? null,
         id,
       ],
     );
@@ -433,8 +451,8 @@ router.post('/', async (req, res) => {
 
   try {
     const result = await pool.query(
-      `INSERT INTO vault_items (title, type, content, tags, favorite, archived, language)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO vault_items (title, type, content, tags, favorite, archived, language, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         title,
@@ -444,6 +462,7 @@ router.post('/', async (req, res) => {
         parsed.value.favorite ?? false,
         parsed.value.archived ?? false,
         parsed.value.language ?? null,
+        parsed.value.notes ?? null,
       ],
     );
 
