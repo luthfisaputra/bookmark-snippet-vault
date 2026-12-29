@@ -14,8 +14,8 @@ const THEME_LABELS = {
   dark: 'Gelap',
 };
 const THEME_COLORS = {
-  light: '#ffffff',
-  dark: '#111a2b',
+  light: '#fbf8f2',
+  dark: '#1d1b18',
 };
 const systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
