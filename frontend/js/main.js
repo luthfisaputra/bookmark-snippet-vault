@@ -1,4 +1,5 @@
 import { initDom } from './dom.js';
+import { initHeaderMenu } from './header-menu.js';
 import { initTheme, initThemeControls } from './theme.js';
 import { initItems } from './items.js';
 import {
@@ -77,6 +78,7 @@ function initApp() {
 
   initTheme();
   initThemeControls();
+  initHeaderMenu();
   const pendingAdd = consumePendingAddFromUrl();
   applyFiltersFromUrl();
   refreshTagMeta();

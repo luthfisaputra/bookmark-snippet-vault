@@ -66,6 +66,9 @@ export let importError;
 export let importCancel;
 export let importSubmit;
 
+export let headerMenuButton;
+export let headerMenu;
+
 export let themePicker;
 export let themeButton;
 export let themeMenu;
@@ -186,6 +189,9 @@ export function initDom() {
   importError = document.querySelector('#import-error');
   importCancel = document.querySelector('#import-cancel');
   importSubmit = document.querySelector('#import-submit');
+
+  headerMenuButton = document.querySelector('#header-menu-button');
+  headerMenu = document.querySelector('#header-menu');
 
   themePicker = document.querySelector('#theme-picker');
   themeButton = document.querySelector('#theme-button');

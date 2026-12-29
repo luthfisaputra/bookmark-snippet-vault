@@ -1,6 +1,7 @@
 import {
   activeFilters,
   filterChips,
+  itemsHeading,
   resetFiltersButton,
   searchClear,
   searchInput,
@@ -29,6 +30,13 @@ const VIEW_LABELS = {
   active: 'Aktif',
   favorites: 'Favorit',
   archived: 'Arsip',
+  trash: 'Sampah',
+};
+
+const VIEW_HEADINGS = {
+  active: 'Daftar item',
+  favorites: 'Item favorit',
+  archived: 'Item arsip',
   trash: 'Sampah',
 };
 
@@ -214,10 +222,19 @@ function syncSortFilterControl() {
   sortFilter.value = state.filters.sort;
 }
 
+export function syncViewHeading() {
+  const heading = VIEW_HEADINGS[state.filters.view] ?? VIEW_HEADINGS.active;
+
+  if (itemsHeading.textContent !== heading) {
+    itemsHeading.textContent = heading;
+  }
+}
+
 function updateFilterUi() {
   updateSearchClearButton();
   updateTagFilterButton();
   renderActiveFilterChips();
+  syncViewHeading();
 }
 
 function syncFilterControls() {
