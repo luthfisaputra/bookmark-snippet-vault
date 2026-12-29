@@ -807,8 +807,10 @@ legend {
 }
 
 .label-optional {
+  font-size: var(--text-meta);
   font-weight: 400;
   color: var(--text-faint);
+  white-space: nowrap;
 }
 
 input[type="text"],
@@ -869,6 +871,39 @@ textarea {
   font-size: var(--text-label);
 }
 
+.field-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.field-meta .field-hint {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.field-counter {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.field-counter.is-near {
+  color: var(--warning);
+  font-weight: 500;
+}
+
+.field-counter.is-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .field-status {
   display: flex;
   align-items: center;
@@ -898,9 +933,14 @@ textarea {
 
 .field-error {
   margin: 0;
+  padding: 6px 9px;
+  border-left: 2px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
   color: var(--danger);
   font-size: var(--text-label);
   font-weight: 500;
+  line-height: 1.45;
 }
 
 .field-label-row {

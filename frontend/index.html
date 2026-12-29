@@ -716,8 +716,20 @@
               maxlength="150"
               autocomplete="off"
               required
-              aria-describedby="item-title-fetch-status item-title-fetch-error item-title-error"
+              aria-describedby="item-title-hint item-title-counter item-title-fetch-status item-title-fetch-error item-title-error"
             />
+            <div class="field-meta">
+              <p class="field-hint" id="item-title-hint">
+                Tampil di kartu dan hasil pencarian.
+              </p>
+              <span
+                class="field-counter"
+                id="item-title-counter"
+                aria-live="polite"
+                aria-atomic="true"
+                >0/150</span
+              >
+            </div>
             <p
               class="field-status"
               id="item-title-fetch-status"
@@ -767,13 +779,16 @@
               required
               aria-describedby="item-url-hint item-url-error"
             />
-            <p class="field-hint" id="item-url-hint">Diawali http:// atau https://</p>
+            <p class="field-hint" id="item-url-hint">
+              Tempel tautan lengkap, diawali http:// atau https://. Judul dapat
+              diisi otomatis dari link.
+            </p>
             <p class="field-error" id="item-url-error" role="alert" hidden></p>
           </div>
 
           <div class="form-field" id="field-notes">
             <label for="item-notes">
-              Catatan <span class="label-optional">(opsional)</span>
+              Catatan <span class="label-optional">Opsional</span>
             </label>
             <textarea
               id="item-notes"
@@ -782,11 +797,20 @@
               rows="3"
               maxlength="1000"
               placeholder="Tambahkan catatan pribadi tentang bookmark ini…"
-              aria-describedby="item-notes-hint"
+              aria-describedby="item-notes-hint item-notes-counter"
             ></textarea>
-            <p class="field-hint" id="item-notes-hint">
-              Maksimal 1000 karakter.
-            </p>
+            <div class="field-meta">
+              <p class="field-hint" id="item-notes-hint">
+                Tampil di bawah tautan pada kartu bookmark.
+              </p>
+              <span
+                class="field-counter"
+                id="item-notes-counter"
+                aria-live="polite"
+                aria-atomic="true"
+                >0/1000</span
+              >
+            </div>
           </div>
 
           <div class="form-field" id="field-code" hidden>
@@ -800,14 +824,17 @@
               spellcheck="false"
               autocapitalize="off"
               autocomplete="off"
-              aria-describedby="item-code-error"
+              aria-describedby="item-code-hint item-code-error"
             ></textarea>
+            <p class="field-hint" id="item-code-hint">
+              Tempel potongan kode apa adanya; isi tidak diubah saat disimpan.
+            </p>
             <p class="field-error" id="item-code-error" role="alert" hidden></p>
           </div>
 
           <div class="form-field" id="field-language" hidden>
             <label for="item-language">
-              Bahasa <span class="label-optional">(opsional)</span>
+              Bahasa <span class="label-optional">Opsional</span>
             </label>
             <input
               id="item-language"
@@ -819,7 +846,7 @@
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              aria-describedby="item-language-hint"
+              aria-describedby="item-language-hint item-language-counter"
             />
             <datalist id="language-suggestions">
               <option value="javascript"></option>
@@ -831,14 +858,23 @@
               <option value="python"></option>
               <option value="bash"></option>
             </datalist>
-            <p class="field-hint" id="item-language-hint">
-              Contoh: javascript, python, sql. Maks. 30 karakter.
-            </p>
+            <div class="field-meta">
+              <p class="field-hint" id="item-language-hint">
+                Contoh: javascript, python, sql.
+              </p>
+              <span
+                class="field-counter"
+                id="item-language-counter"
+                aria-live="polite"
+                aria-atomic="true"
+                >0/30</span
+              >
+            </div>
           </div>
 
           <div class="form-field">
             <label for="item-tags">
-              Tag <span class="label-optional">(opsional)</span>
+              Tag <span class="label-optional">Opsional</span>
             </label>
             <div class="tag-input" id="tag-input-wrap">
               <div class="tag-chips" id="tag-chips"></div>

@@ -16,7 +16,9 @@ import {
   itemFormHeading,
   itemFormSubtitle,
   itemSubmit,
+  languageCounter,
   languageInput,
+  notesCounter,
   notesInput,
   openAddItemButton,
   openAddMobileButton,
@@ -25,6 +27,7 @@ import {
   tagInputWrap,
   tagSuggestions,
   tagSuggestionsList,
+  titleCounter,
   titleError,
   titleInput,
   typeInputs,
@@ -39,12 +42,54 @@ import { addBackdropClose, trapDialogFocus } from './dialogs.js';
 import { fetchItems, focusItemsHeading } from './items.js';
 import { refreshTagMeta } from './tags.js';
 
+const TITLE_MAX_LENGTH = 150;
+const NOTES_MAX_LENGTH = 1000;
+const LANGUAGE_MAX_LENGTH = 30;
+const COUNTER_NEAR_RATIO = 0.9;
+
 let lastFormField = null;
 let hooks = {
   onTypeChange: null,
   onInvalidateTitleFetch: null,
   onSyncTitleFetch: null,
 };
+
+// Character counters
+function countCharacters(value) {
+  return value.trim().length;
+}
+
+function updateCounter(input, counter, maxLength) {
+  if (!input || !counter) return;
+
+  const count = countCharacters(input.value);
+  const text = `${count}/${maxLength}`;
+
+  if (counter.textContent !== text) {
+    counter.textContent = text;
+  }
+
+  const isOver = count > maxLength;
+  const isNear = !isOver && count >= maxLength * COUNTER_NEAR_RATIO;
+  counter.classList.toggle('is-over', isOver);
+  counter.classList.toggle('is-near', isNear);
+}
+
+function syncCounterForInput(input) {
+  if (input === titleInput) {
+    updateCounter(titleInput, titleCounter, TITLE_MAX_LENGTH);
+  } else if (input === notesInput) {
+    updateCounter(notesInput, notesCounter, NOTES_MAX_LENGTH);
+  } else if (input === languageInput) {
+    updateCounter(languageInput, languageCounter, LANGUAGE_MAX_LENGTH);
+  }
+}
+
+function syncCharacterCounters() {
+  syncCounterForInput(titleInput);
+  syncCounterForInput(notesInput);
+  syncCounterForInput(languageInput);
+}
 
 // Form validation
 function showFieldError(input, errorElement, message) {
@@ -57,6 +102,9 @@ export function clearFieldError(input, errorElement) {
   input.removeAttribute('aria-invalid');
   errorElement.textContent = '';
   errorElement.hidden = true;
+  // Title autofill changes the value programmatically before clearing the
+  // error, so refresh the counter whenever a field error is cleared.
+  syncCounterForInput(input);
 }
 
 export function clearFormError() {
@@ -94,6 +142,7 @@ function syncTypeFields() {
   fieldLanguage.hidden = !isSnippet;
   languageInput.disabled = !isSnippet;
   state.activeType = type;
+  syncCharacterCounters();
 }
 
 function handleTypeChange() {
@@ -131,8 +180,12 @@ function validateForm() {
   if (!title) {
     showFieldError(titleInput, titleError, 'Judul wajib diisi.');
     firstInvalid ??= titleInput;
-  } else if (title.length > 150) {
-    showFieldError(titleInput, titleError, 'Judul maksimal 150 karakter.');
+  } else if (title.length > TITLE_MAX_LENGTH) {
+    showFieldError(
+      titleInput,
+      titleError,
+      `Judul maksimal ${TITLE_MAX_LENGTH} karakter.`,
+    );
     firstInvalid ??= titleInput;
   }
 
@@ -400,6 +453,7 @@ export function openAddDialog(prefill = null) {
     }
   }
 
+  syncCharacterCounters();
   state.initialFormSnapshot = getFormSnapshot();
   itemDialog.showModal();
   titleInput.focus();
@@ -557,6 +611,12 @@ export function initItemForm(handlers = {}) {
     ) {
       lastFormField = event.target;
     }
+  });
+
+  [titleInput, notesInput, languageInput].forEach((input) => {
+    input.addEventListener('input', () => {
+      syncCounterForInput(input);
+    });
   });
 
   urlInput.addEventListener('input', () => {

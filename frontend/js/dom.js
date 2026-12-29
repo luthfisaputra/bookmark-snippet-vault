@@ -88,6 +88,7 @@ export let themeRadios;
 export let themeColorMeta;
 
 export let titleInput;
+export let titleCounter;
 export let titleError;
 export let titleFetchButton;
 export let titleFetchStatus;
@@ -98,11 +99,13 @@ export let urlInput;
 export let urlError;
 export let fieldNotes;
 export let notesInput;
+export let notesCounter;
 export let fieldCode;
 export let codeInput;
 export let codeError;
 export let fieldLanguage;
 export let languageInput;
+export let languageCounter;
 
 export let tagInputWrap;
 export let tagInput;
@@ -228,6 +231,7 @@ export function initDom() {
   themeColorMeta = document.querySelector('#theme-color-meta');
 
   titleInput = document.querySelector('#item-title');
+  titleCounter = document.querySelector('#item-title-counter');
   titleError = document.querySelector('#item-title-error');
   titleFetchButton = document.querySelector('#item-fetch-title');
   titleFetchStatus = document.querySelector('#item-title-fetch-status');
@@ -238,11 +242,13 @@ export function initDom() {
   urlError = document.querySelector('#item-url-error');
   fieldNotes = document.querySelector('#field-notes');
   notesInput = document.querySelector('#item-notes');
+  notesCounter = document.querySelector('#item-notes-counter');
   fieldCode = document.querySelector('#field-code');
   codeInput = document.querySelector('#item-code');
   codeError = document.querySelector('#item-code-error');
   fieldLanguage = document.querySelector('#field-language');
   languageInput = document.querySelector('#item-language');
+  languageCounter = document.querySelector('#item-language-counter');
 
   tagInputWrap = document.querySelector('#tag-input-wrap');
   tagInput = document.querySelector('#item-tags');
