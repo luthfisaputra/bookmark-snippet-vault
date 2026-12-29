@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `vault-shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -10,6 +10,10 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
+  '/fonts/instrument-sans-variable.woff2',
+  '/fonts/instrument-serif-regular.woff2',
+  '/fonts/instrument-serif-italic.woff2',
+  '/fonts/jetbrains-mono-variable.woff2',
   '/js/api.js',
   '/js/backup.js',
   '/js/bookmarklet.js',
