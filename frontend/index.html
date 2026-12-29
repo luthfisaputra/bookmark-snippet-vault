@@ -75,6 +75,11 @@
         <path d="M6 6l12 12" />
         <path d="M18 6 6 18" />
       </symbol>
+      <symbol id="icon-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1.25" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+        <circle cx="19" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      </symbol>
       <symbol id="icon-search" viewBox="0 0 24 24">
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
@@ -304,52 +309,7 @@
 
           <button
             type="button"
-            class="btn btn-secondary header-action-btn"
-            id="install-app"
-            aria-label="Pasang aplikasi"
-            title="Pasang aplikasi"
-            hidden
-          >
-            <svg class="icon" aria-hidden="true"><use href="#icon-install" /></svg>
-            <span class="btn-label">Pasang</span>
-          </button>
-
-          <button
-            type="button"
-            class="btn btn-secondary header-action-btn"
-            id="open-bookmarklet"
-            aria-label="Bookmarklet simpan cepat"
-            title="Bookmarklet simpan cepat (b)"
-          >
-            <svg class="icon" aria-hidden="true"><use href="#icon-link" /></svg>
-            <span class="btn-label">Bookmarklet</span>
-          </button>
-
-          <button
-            type="button"
-            class="btn btn-secondary header-action-btn"
-            id="export-backup"
-            aria-label="Ekspor backup JSON"
-            title="Ekspor backup JSON"
-          >
-            <svg class="icon" aria-hidden="true"><use href="#icon-download" /></svg>
-            <span class="btn-label">Ekspor</span>
-          </button>
-
-          <button
-            type="button"
-            class="btn btn-secondary header-action-btn"
-            id="import-backup"
-            aria-label="Impor backup JSON"
-            title="Impor backup JSON"
-          >
-            <svg class="icon" aria-hidden="true"><use href="#icon-upload" /></svg>
-            <span class="btn-label">Impor</span>
-          </button>
-
-          <button
-            type="button"
-            class="btn btn-primary header-action-btn"
+            class="btn btn-primary header-action-btn header-add-btn"
             id="open-add-item"
             aria-label="Tambah item"
             title="Tambah item"
@@ -357,6 +317,87 @@
             <svg class="icon" aria-hidden="true"><use href="#icon-plus" /></svg>
             <span class="btn-label">Tambah item</span>
           </button>
+
+          <div class="utility-menu-wrap">
+            <button
+              type="button"
+              class="btn btn-secondary header-action-btn header-menu-button"
+              id="header-menu-button"
+              aria-label="Menu lainnya"
+              title="Menu lainnya"
+              aria-controls="header-menu"
+              aria-expanded="false"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg>
+              <span class="btn-label">Lainnya</span>
+            </button>
+
+            <div
+              class="utility-menu"
+              id="header-menu"
+              role="group"
+              aria-label="Menu utilitas"
+              hidden
+            >
+              <p class="utility-menu-title" aria-hidden="true">Menu</p>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="install-app"
+                aria-label="Pasang aplikasi"
+                title="Pasang aplikasi"
+                hidden
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-install" /></svg>
+                <span class="btn-label">Pasang aplikasi</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="open-bookmarklet"
+                aria-label="Bookmarklet simpan cepat"
+                title="Bookmarklet simpan cepat (b)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-link" /></svg>
+                <span class="btn-label">Bookmarklet</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="export-backup"
+                aria-label="Ekspor backup JSON"
+                title="Ekspor backup JSON"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-download" /></svg>
+                <span class="btn-label">Ekspor</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="import-backup"
+                aria-label="Impor backup JSON"
+                title="Impor backup JSON"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-upload" /></svg>
+                <span class="btn-label">Impor</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="shortcuts-open"
+                aria-label="Pintasan keyboard"
+                title="Pintasan keyboard (?)"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-keyboard" /></svg>
+                <span class="btn-label">Pintasan keyboard</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -400,101 +441,81 @@
     </div>
 
     <main class="app-shell">
-      <section class="toolbar" role="search" aria-label="Pencarian dan filter">
-        <div class="toolbar-controls">
-          <fieldset class="view-filter" id="view-filter">
-            <legend class="visually-hidden">Tampilan daftar</legend>
-            <div class="segmented segmented--filter segmented--view">
-              <label class="segment">
-                <input type="radio" name="view-filter" value="active" checked />
-                <span class="segment-label">Aktif</span>
-              </label>
-              <label class="segment">
-                <input type="radio" name="view-filter" value="favorites" />
-                <span class="segment-label">Favorit</span>
-              </label>
-              <label class="segment">
-                <input type="radio" name="view-filter" value="archived" />
-                <span class="segment-label">Arsip</span>
-              </label>
-              <label class="segment">
-                <input type="radio" name="view-filter" value="trash" />
-                <span class="segment-label">Sampah</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <div class="toolbar-controls-end">
-            <div class="sort-field">
-              <label class="visually-hidden" for="sort-filter"
-                >Urutkan daftar</label
-              >
-              <select id="sort-filter" name="sort">
-                <option value="newest">Terbaru</option>
-                <option value="oldest">Terlama</option>
-                <option value="title">Judul A–Z</option>
-                <option value="updated">Terakhir diperbarui</option>
-              </select>
-            </div>
-
-            <button
-              type="button"
-              class="icon-btn shortcuts-button"
-              id="shortcuts-open"
-              aria-label="Pintasan keyboard"
-              title="Pintasan keyboard (?)"
-            >
-              <svg class="icon" aria-hidden="true">
-                <use href="#icon-keyboard" />
-              </svg>
-            </button>
-          </div>
+      <div class="search-bar" role="search" aria-label="Pencarian">
+        <div class="search-field">
+          <label class="visually-hidden" for="search-input">Cari item</label>
+          <svg class="icon search-field-icon" aria-hidden="true">
+            <use href="#icon-search" />
+          </svg>
+          <input
+            id="search-input"
+            name="search"
+            type="search"
+            placeholder="Cari judul, isi, tag…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button
+            type="button"
+            class="search-clear"
+            id="search-clear"
+            aria-label="Bersihkan pencarian"
+            hidden
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+          </button>
         </div>
+      </div>
 
-        <div class="toolbar-row">
-          <div class="search-field">
-            <label class="visually-hidden" for="search-input">Cari item</label>
-            <svg class="icon search-field-icon" aria-hidden="true">
-              <use href="#icon-search" />
-            </svg>
-            <input
-              id="search-input"
-              name="search"
-              type="search"
-              placeholder="Cari judul, isi, tag…"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button
-              type="button"
-              class="search-clear"
-              id="search-clear"
-              aria-label="Bersihkan pencarian"
-              hidden
-            >
-              <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
-            </button>
+      <aside class="filter-sidebar" aria-label="Filter dan pengurutan">
+        <fieldset class="filter-group view-filter" id="view-filter">
+          <legend class="filter-group-label">Tampilan</legend>
+          <div class="segmented segmented--filter segmented--view">
+            <label class="segment">
+              <input type="radio" name="view-filter" value="active" checked />
+              <span class="segment-label">Aktif</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="view-filter" value="favorites" />
+              <span class="segment-label">Favorit</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="view-filter" value="archived" />
+              <span class="segment-label">Arsip</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="view-filter" value="trash" />
+              <span class="segment-label">Sampah</span>
+            </label>
           </div>
+        </fieldset>
 
-          <fieldset class="type-filter" id="type-filter">
-            <legend class="visually-hidden">Filter tipe</legend>
-            <div class="segmented segmented--filter">
-              <label class="segment">
-                <input type="radio" name="type-filter" value="" checked />
-                <span class="segment-label">Semua</span>
-              </label>
-              <label class="segment">
-                <input type="radio" name="type-filter" value="bookmark" />
-                <span class="segment-label">Bookmark</span>
-              </label>
-              <label class="segment">
-                <input type="radio" name="type-filter" value="snippet" />
-                <span class="segment-label">Snippet</span>
-              </label>
-            </div>
-          </fieldset>
+        <fieldset class="filter-group type-filter" id="type-filter">
+          <legend class="filter-group-label">Tipe</legend>
+          <div class="segmented segmented--filter">
+            <label class="segment">
+              <input type="radio" name="type-filter" value="" checked />
+              <span class="segment-label">Semua</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="type-filter" value="bookmark" />
+              <span class="segment-label">Bookmark</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="type-filter" value="snippet" />
+              <span class="segment-label">Snippet</span>
+            </label>
+          </div>
+        </fieldset>
 
-          <div class="tag-filter" id="tag-filter">
+        <div class="filter-group tag-group">
+          <p class="filter-group-label" id="tag-filter-label">Tag</p>
+          <div
+            class="tag-filter"
+            id="tag-filter"
+            role="group"
+            aria-labelledby="tag-filter-label"
+          >
             <button
               type="button"
               class="btn btn-secondary tag-filter-button"
@@ -563,14 +584,24 @@
           </div>
         </div>
 
-        <div class="active-filters" id="active-filters" hidden>
-          <span class="active-filters-label">Filter aktif</span>
-          <div class="filter-chips" id="filter-chips"></div>
-          <button type="button" class="link-button" id="reset-filters">
-            Reset semua
-          </button>
+        <div class="filter-group sort-field">
+          <label class="filter-group-label" for="sort-filter">Urutkan</label>
+          <select id="sort-filter" name="sort">
+            <option value="newest">Terbaru</option>
+            <option value="oldest">Terlama</option>
+            <option value="title">Judul A–Z</option>
+            <option value="updated">Terakhir diperbarui</option>
+          </select>
         </div>
-      </section>
+      </aside>
+
+      <div class="active-filters" id="active-filters" hidden>
+        <span class="active-filters-label">Filter aktif</span>
+        <div class="filter-chips" id="filter-chips"></div>
+        <button type="button" class="link-button" id="reset-filters">
+          Reset semua
+        </button>
+      </div>
 
       <section class="items-section" aria-labelledby="items-heading">
         <div class="section-header">
