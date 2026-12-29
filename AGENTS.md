@@ -3,7 +3,7 @@
 ## Konteks Project
 Aplikasi web fullstack **single-user lokal** (tanpa login/auth, tanpa sinkronisasi antar-perangkat) untuk menyimpan, mencari, dan mengelola bookmark URL serta potongan kode.
 - Sumber spesifikasi: `SPEC.md`
-- Daftar tugas aktif: `TASK.md` (saat ini berada di **Tahap 4 V2**)
+- Daftar tugas aktif: `TASK.md` (saat ini berada di **Tahap 5 V2 — UI/UX Arsip Editorial**; seluruh task Tahap 5 selesai)
 - Panduan menjalankan & backup: `README.md`
 
 ## Tech Stack & Arsitektur
@@ -21,9 +21,9 @@ Aplikasi web fullstack **single-user lokal** (tanpa login/auth, tanpa sinkronisa
 
 ## Aturan Desain, UX & Aksesibilitas
 - Bahasa UI, pesan error, toast, dan komunikasi: **Bahasa Indonesia**.
-- Visual minimalis bersih dengan aksen biru; **hindari desain generik (*AI slop*)**.
+- Visual **Arsip Editorial**: kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat; **hindari desain generik (*AI slop*)**. Tipografi self-host (`frontend/fonts/`, precache SW): Instrument Sans (UI), Instrument Serif (brand/heading), JetBrains Mono (URL/kode).
 - Wajib konsisten di **3 mode tema**: Ikuti sistem, Terang, dan Gelap (gunakan token CSS di `:root` dan `:root[data-theme="dark"]` pada `frontend/style.css`).
-- Responsif di desktop dan **mobile 320px / 390px tanpa overflow horizontal**.
+- Responsif di desktop dan **mobile 320px / 390px tanpa overflow horizontal**: layout sidebar filter vertikal di desktop/tablet (>600px), bottom nav 5 slot dengan tombol **Tambah** di tengah di mobile (≤600px), bottom sheet filter/menu aksi, serta motion yang menghormati `prefers-reduced-motion`.
 - Utamakan keterbacaan snippet (tombol Copy selalu menyalin teks mentah) dan beri umpan balik jelas (loading, "Copied!", toast, error inline).
 - Aksesibilitas: dialog memakai focus trap, `Escape`, klik backdrop, dan mengembalikan fokus ke pemicu; gunakan dialog kustom/konfirmasi inline (jangan `window.confirm`).
 

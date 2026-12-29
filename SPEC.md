@@ -7,7 +7,7 @@
 ## 2. Scope Fitur
 - **Tambah/Edit Item:** Pilih tipe (`bookmark` atau `snippet`), isi judul, konten (URL atau kode), tags (opsional), catatan bookmark (opsional, maks. 1000 karakter), bahasa snippet (opsional, maks. 30 karakter), favorit, dan arsip.
 - **Lihat & Aksi Cepat:** Daftar satu kolom dengan tombol *Copy* sekali klik (snippet) atau buka link (bookmark), tombol cepat favorit/arsip, dan aksi khusus per tampilan.
-- **Tampilan Daftar:** Segmented **Aktif / Favorit / Arsip / Sampah** dengan state kosong berbeda per tampilan dan sinkronisasi URL `?view=`.
+- **Tampilan Daftar:** Navigasi **Aktif / Favorit / Arsip / Sampah** dengan state kosong berbeda per tampilan dan sinkronisasi URL `?view=`. Di desktop berupa navigasi vertikal di sidebar filter, di mobile ≤600px berupa **bottom nav 5 slot** dengan tombol **Tambah** di tengah.
 - **Cari, Filter & Sortir:** Pencarian penuh judul/isi/tag (multi-kata & frasa via PostgreSQL FTS, fallback substring `ILIKE`), filter tipe, tag, favorit, arsip, trash; sortir terbaru/terlama/judul A–Z/terakhir diperbarui; sinkronisasi filter ke URL.
 - **PWA:** Manifest installable, tombol **Pasang** (jika didukung browser), service worker yang meng-cache shell aplikasi untuk mode offline, banner status offline, dan banner pembaruan versi. Data `/api/*` selalu network-only dan tidak pernah di-cache.
 - **Bookmarklet:** Dialog berisi tautan yang bisa di-drag atau kode untuk disalin; membuka tab Vault dengan dialog tambah terisi URL dan judul halaman sumber.
@@ -20,7 +20,7 @@
 - **Preview Bookmark:** Chip platform dari hostname; bookmark video menampilkan thumbnail 16:9 bila tersedia, dengan fallback panel platform.
 - **Judul Otomatis:** Saat URL bookmark valid diisi, judul diambil otomatis lewat metadata link (tanpa menimpa ketikan manual).
 - **Catatan & Bahasa:** Catatan bookmark tampil multi-baris (aman dari HTML); bahasa snippet tampil sebagai badge dan mengaktifkan syntax highlight ringan tanpa dependency.
-- **Tema:** Mode terang, gelap, atau ikuti sistem; pilihan disimpan di `localStorage`.
+- **Tema:** Mode terang, gelap, atau ikuti sistem; pilihan disimpan di `localStorage`. Tampilan memakai design system **Arsip Editorial** dengan font self-host dan palet kertas hangat (lihat bagian 7).
 - **Edit & Hapus:** Perbarui item, hapus lewat dialog konfirmasi; API mendukung soft delete (trash), restore, dan hapus permanen.
 - **Di luar scope:** Login/Register, autentikasi, sinkronisasi antar-perangkat, browser extension penuh, share publik.
 
@@ -149,7 +149,7 @@ Semua error dikembalikan dalam JSON `{ "error": "..." }`.
 
 Frontend tetap Vanilla JS ES module tanpa bundler, satu file `style.css`, dan semua fitur baru konsisten di tema terang/gelap serta mobile 320/390 tanpa overflow horizontal.
 
-- **Toolbar tampilan & sortir:** segmented Aktif/Favorit/Arsip/Sampah (`#view-filter`, `state.filters.view`, URL `?view=`, default `active` tidak ditulis), `select#sort-filter` berisi Terbaru/Terlama/Judul A–Z/Terakhir diperbarui (`?sort=`, default `newest`). Perubahan filter/view/sort disinkronkan ke URL dan mereset paginasi.
+- **Navigasi tampilan & sortir:** grup tampilan Aktif/Favorit/Arsip/Sampah (`#view-filter`, `state.filters.view`, URL `?view=`, default `active` tidak ditulis). Sejak Tahap 5 grup yang sama tampil sebagai navigasi vertikal di sidebar desktop/tablet dan bottom nav 5 slot di mobile ≤600px (bukan segmented control di area konten); `select#sort-filter` berisi Terbaru/Terlama/Judul A–Z/Terakhir diperbarui (`?sort=`, default `newest`). Perubahan filter/view/sort disinkronkan ke URL dan mereset paginasi. Di mobile, Tipe/Tag/Urutkan dibuka lewat tombol **Filter** dalam bottom sheet `#filter-sheet` yang tersinkron dengan kontrol sidebar desktop.
 - **Paginasi:** `fetchItems` mengirim `limit=20` dan `offset`, membaca total dari `X-Total-Count`; tombol `#load-more` menambah kartu tanpa menghapus kartu lama, menampilkan status loading "Memuat…", error append inline/toast tanpa menghilangkan daftar, dan status "Menampilkan X dari Y item".
 - **Aksi cepat kartu:** tombol favorit (`aria-pressed`, "Tandai favorit"/"Hapus dari favorit") dan arsip ("Arsipkan"/"Kembalikan dari arsip") memakai `PATCH /api/items/:id`; tombol dinonaktifkan saat request, menampilkan toast sukses/gagal, refresh daftar & metadata tag, dan memindahkan fokus ke heading bila kartu hilang dari daftar.
 - **Sampah & dialog hapus:** view Sampah hanya menampilkan aksi **Pulihkan** (`POST /api/items/:id/restore`, toast "Item dipulihkan dari sampah.") dan **Hapus permanen** (`DELETE ...?permanent=true`). Dialog hapus punya dua mode: hapus biasa ("Pindahkan ke sampah?", hint "Item masih bisa dipulihkan dari Sampah.") dan permanen ("Hapus permanen item?", hint "Tindakan ini tidak dapat dibatalkan.").
@@ -170,7 +170,7 @@ Semua fitur baru tetap Vanilla JS ES module tanpa bundler, satu file `style.css`
 ### PWA (manifest, service worker, banner, pemasangan)
 - `frontend/manifest.webmanifest` berisi `name`, `short_name`, `description`, `lang: "id"`, `start_url: "/"`, `scope: "/"`, `display: "standalone"`, `background_color`, `theme_color`, ikon 192/512 (`purpose: "any"`) dan 512 (`purpose: "maskable"`). `index.html` memuat `<link rel="manifest">`, favicon, dan `apple-touch-icon`; Express menyajikan `.webmanifest` sebagai `application/manifest+json`.
 - Service worker `/sw.js` didaftarkan hanya jika browser mendukung dan berada di secure context (`localhost` dianggap secure). `/sw.js` disajikan dengan `Cache-Control: no-cache`.
-- **Cakupan cache offline:** precache eksplisit shell `/`, `/index.html`, `/style.css`, `/manifest.webmanifest`, seluruh ikon, dan semua modul `js/*.js` (termasuk `pwa.js`, `bookmarklet.js`, `shortcuts.js`). Navigasi memakai strategi network-first dengan fallback `/index.html`/`/` saat offline; aset statis same-origin memakai cache-first.
+- **Cakupan cache offline:** precache eksplisit shell `/`, `/index.html`, `/style.css`, `/manifest.webmanifest`, seluruh ikon, keempat font WOFF2 self-host di `/fonts/`, dan semua modul `js/*.js` (termasuk `pwa.js`, `bookmarklet.js`, `shortcuts.js`, `header-menu.js`, `filter-sheet.js`). Navigasi memakai strategi network-first dengan fallback `/index.html`/`/` saat offline; aset statis same-origin memakai cache-first.
 - **Network-only:** request `/api/*`, request cross-origin, dan `/sw.js` tidak di-intercept atau di-cache service worker. Aktivasi SW membersihkan cache versi lama dan memanggil `clients.claim()`. `skipWaiting()` hanya dipicu lewat pesan `SKIP_WAITING` dari halaman.
 - **Banner offline (`#offline-banner`):** tampil saat `navigator.onLine === false` atau event `offline`, tersembunyi saat `online` kembali. Teks menjelaskan bahwa tampilan tersedia tetapi data memerlukan koneksi.
 - **Banner pembaruan (`#update-banner`):** muncul ketika SW baru berstatus `installed`/waiting saat halaman sudah dikontrol SW lama. Tombol `#update-reload` mengirim `{ type: 'SKIP_WAITING' }`, lalu halaman reload sekali saat `controllerchange`.
@@ -200,7 +200,56 @@ Shortcut global aktif hanya saat fokus tidak di `input`/`textarea`/`select`/`con
 
 Perpindahan tampilan lewat shortcut memanggil `setView(view)` sehingga state, kontrol, URL, dan paginasi ikut diperbarui/reset.
 
-## 7. Konfigurasi Environment
+## 7. Design System — Arsip Editorial (Tahap 5)
+
+Tahap 5 memperbarui tampilan frontend dengan arah visual **Arsip Editorial**: kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat. Tidak ada perubahan API, database, atau dependency baru; `style.css` tetap satu file.
+
+### 7.1 Tipografi self-host & skala teks
+- Font disimpan lokal sebagai WOFF2 di `frontend/fonts/` (tanpa request ke Google Fonts) dan ikut di-precache service worker:
+  - **Instrument Sans** variable (`instrument-sans-variable.woff2`, bobot 400–600) untuk UI/body.
+  - **Instrument Serif** regular & italic (`instrument-serif-regular.woff2`, `instrument-serif-italic.woff2`, bobot 400) untuk brand dan heading.
+  - **JetBrains Mono** variable (`jetbrains-mono-variable.woff2`, bobot 400–600) untuk URL dan kode.
+- `@font-face` memakai subset latin, `font-display: swap`, dan fallback stack sistem yang aman; `index.html` mem-preload font kritis (Instrument Sans dan Instrument Serif regular). Lisensi ada di `frontend/fonts/OFL.txt`.
+- Skala teks: base **15px/1.6**, teks sekunder **14px**, label form **13px**, meta **12.5–13px**, judul item **18px/1.35** sans 600, heading section **26–28px** serif, kode **13.5px/1.65** JetBrains Mono. Bobot dibatasi 400/500/600; tanggal dan jumlah memakai `font-variant-numeric: tabular-nums`.
+
+### 7.2 Palet warna (token CSS)
+Token didefinisikan di `:root` (terang) dan `:root[data-theme="dark"]` (gelap) pada `frontend/style.css`.
+
+| Token | Terang | Gelap | Peran |
+| :--- | :--- | :--- | :--- |
+| `--canvas` | `#f4efe6` | `#151412` | Latar halaman kertas hangat |
+| `--surface` | `#fbf8f2` | `#1d1b18` | Permukaan kartu, header, dialog, sheet |
+| `--surface-subtle` | `#efe8dc` | `#181613` | Hover/kolom tenang |
+| `--border` / `--border-strong` | `#ded5c6` / `#c9bfae` | `#38332c` / `#4c463c` | Hairline dan batas kontrol |
+| `--text` | `#201d18` | `#ede7db` | Teks utama |
+| `--text-muted` | `#625b50` | `#b7ae9f` | Teks sekunder |
+| `--text-faint` | `#6b6255` | `#9c9383` | Meta/label halus |
+| `--primary` / `--primary-soft` | `#234e70` / `#e5eaed` | `#9cbfd8` / `#1d2a33` | Aksen biru tinta & latar lembut |
+| `--danger` | `#9c3b2e` | `#e4a095` | Aksi destruktif terukur |
+| `--success` | `#3c6b48` | `#9ac5a4` | Status sukses |
+| `--warning` | `#86581c` | `#dec087` | Peringatan |
+
+Token `--tok-*` untuk syntax highlight disesuaikan agar menyatu di kedua tema. Warna `theme-color` disamakan di inline script `<head>`, `js/theme.js`, dan `manifest.webmanifest` (`#fbf8f2` terang, `#1d1b18` gelap). Radius memakai skala kecil 4/8/12px, spacing kelipatan 4px, shadow nyaris rata, dan focus ring 2px dengan offset 2px.
+
+### 7.3 Layout & navigasi responsif
+- **Desktop & tablet (>600px, termasuk 1280px dan 768px):** grid **sidebar filter di kiri + area daftar di kanan**. Sidebar sticky di bawah header berisi navigasi vertikal **Tampilan** (`#view-filter`: ikon + label Aktif/Favorit/Arsip/Sampah, item aktif berlatar biru tinta lembut dengan indikator garis kiri, dipisahkan hairline dari kelompok filter), lalu Tipe, Tag, dan Urutkan. Pencarian berada di area utama di atas grid; header berisi brand, pemilih tema, tombol primer **Tambah item**, dan menu utilitas **Lainnya** (Pasang aplikasi, Bookmarklet, Ekspor, Impor, Pintasan keyboard).
+- **Mobile (≤600px, diuji di 390px & 320px):** layout first-class, bukan turunan desktop. Header ringkas tanpa tombol Tambah (disembunyikan agar tidak duplikat), pencarian di atas, tombol **Filter** dengan indikator jumlah filter aktif. Tampilan dipindah ke **bottom nav fixed 5 slot** berurutan **Aktif · Favorit · Tambah · Arsip · Sampah**; tombol **Tambah** di tengah (`#open-add-mobile`) target sentuh ≥48px memanggil dialog tambah yang sama, indikator aktif tipis, memakai `env(safe-area-inset-bottom)`, dan konten utama diberi padding bawah agar item terakhir tidak tertutup. Breakpoint 601px kembali ke sidebar tanpa bottom nav.
+- **Pola mobile:** menu utilitas, bottom sheet filter (`#filter-sheet`), modal, dan menu aksi kartu tiga titik memakai permukaan kertas, hairline, `100dvh`/`max-height: 92dvh`, scroll internal, padding `env(safe-area-inset-bottom)`, dan input 16px agar tidak memicu zoom iOS. Perubahan filter di sheet langsung diterapkan tanpa menutup paksa sheet; Tipe/Tag/Urutkan tetap sinkron dengan kontrol sidebar desktop.
+- **Kartu item mobile:** aksi utama (Buka link/Copy) + ikon favorit/arsip inline, sedangkan Edit/Hapus/aksi sekunder lain masuk menu tiga titik sesuai view (Sampah: Pulihkan/Hapus permanen) yang tetap memakai dialog konfirmasi lama.
+
+### 7.4 Aturan komponen & aksesibilitas
+- Kartu item berupa baris editorial datar: tanpa radius/shadow, pemisah garis tipis atas-bawah, hover latar sangat halus, padding lega. Badge kaku diganti meta tenang (ikon + label kecil), platform/bahasa inline, tanggal `tabular-nums`, URL monospace tanpa kotak, tag berupa tautan `#tag` tanpa pill, catatan memakai aturan kiri tipis, blok kode memakai permukaan kontras dengan token highlight; preview video tetap 16:9 maks. 440px.
+- Modal/dialog memakai permukaan kertas, garis tipis, heading serif, footer aksi tenang, dan aksen danger terukur untuk konfirmasi destruktif; ID elemen dan alur fokus tidak berubah. Input nyaman di desktop dan 16px di mobile.
+- Aksesibilitas: skip link ke konten utama, urutan fokus logis, focus ring konsisten, target sentuh ≥44px (≥48px untuk bottom nav), dialog dengan focus trap, `Escape`, klik backdrop, dan fokus kembali ke pemicu; tidak memakai `window.confirm`.
+- Teks/pesan UI, toast, dan error tetap **Bahasa Indonesia**.
+
+### 7.5 Sistem motion & micro-interaction
+- Token durasi/easing: `--duration-fast: 110ms` (hover/focus/ikon), `--duration-base: 170ms` (menu/popover/indikator), `--duration-slow: 240ms` (dialog/bottom sheet), easing `cubic-bezier(0.22, 1, 0.36, 1)` tanpa overshoot.
+- Keyframes terpusat di `style.css`: `popover-in` (menu/popover fade + geser vertikal 4px), `modal-in` (dialog desktop fade/scale 0.985 + geser 4px), `sheet-in` dan `backdrop-in` (bottom sheet naik 16–20px + backdrop fade), `toast-in` (fade + geser 8px), `copy-label-in` (crossfade teks/ikon Copy ke centang), `skeleton-reveal`/`skeleton-shimmer` (skeleton hanya tampil jika loading lambat >150ms), `title-fetch-spin`, serta indikator bottom nav dan feedback tekan tombol Tambah tengah `scale(0.97)` ±90ms.
+- Hanya `transform`/`opacity` yang dianimasikan; hover/focus hanya mengubah warna/background/border/fill ikon tanpa lift/shadow. Tidak ada stagger daftar, animasi warna massal saat ganti tema, atau animasi tinggi baris saat item dihapus.
+- `prefers-reduced-motion: reduce` mematikan durasi/delay animasi & transisi (0.01ms), menghapus transform tekan dan shimmer skeleton, serta menyisakan perubahan instan/opacity singkat.
+
+## 8. Konfigurasi Environment
 
 `backend/.env` (contoh di `backend/.env.example`):
 
@@ -216,16 +265,16 @@ Perpindahan tampilan lewat shortcut memanggil `setView(view)` sehingga state, ko
 
 Konfigurasi tidak valid membuat server gagal cepat dengan pesan error yang jelas.
 
-## 8. Pengujian
+## 9. Pengujian
 
 - Runner: `node:test` (bawaan Node.js) + `supertest`.
 - Database test terpisah: `bookmark_vault_test` (bisa diganti via `TEST_PGDATABASE`). Script `npm test` membuat DB test bila belum ada dan menjalankan migrasi sebelum tes.
-- Cakupan: validasi/CRUD lama, field baru, catatan bookmark (`notes`), bahasa snippet (`language`), `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON (validasi, merge, replace, rollback), pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`/trigger/index GIN, multi-kata, frasa, substring, karakter khusus, negasi, trigger update, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, `index.html`, header `/sw.js`), serta validasi dan parser `link-preview` tanpa jaringan.
+- Cakupan: validasi/CRUD lama, field baru, catatan bookmark (`notes`), bahasa snippet (`language`), `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON (validasi, merge, replace, rollback), pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`/trigger/index GIN, multi-kata, frasa, substring, karakter khusus, negasi, trigger update, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, font self-host WOFF2 `font/woff2`, `index.html`, header `/sw.js`), serta validasi dan parser `link-preview` tanpa jaringan.
 - Frontend check `cd frontend && npm run check` menjalankan `node --check sw.js js/*.js`.
 - CI: `.github/workflows/ci.yml` menjalankan `npm ci` dan `npm test` dengan service PostgreSQL 16, serta `npm run check` di `frontend/` untuk memeriksa sintaks service worker dan modul JavaScript.
-- Laporan QA Tahap 4 tersedia di `QA-REPORT-V3.md` (Tahap 3 di `QA-REPORT-V2.md`).
+- Laporan QA Tahap 5 tersedia di `QA-REPORT-V4.md` (Tahap 4 di `QA-REPORT-V3.md`, Tahap 3 di `QA-REPORT-V2.md`).
 
-## 9. Struktur Folder
+## 10. Struktur Folder
 ```text
 bookmark-snippet-vault/
 ├── .github/
@@ -268,7 +317,8 @@ bookmark-snippet-vault/
 │   ├── index.html
 │   ├── style.css
 │   ├── manifest.webmanifest  # manifest PWA
-│   ├── sw.js                 # service worker (cache shell, API network-only)
+│   ├── sw.js                 # service worker (cache shell & font, API network-only)
+│   ├── fonts/                # font self-host WOFF2 (Instrument Sans/Serif, JetBrains Mono) + OFL.txt
 │   ├── icons/
 │   │   ├── icon.svg
 │   │   ├── icon-192.png
@@ -296,7 +346,9 @@ bookmark-snippet-vault/
 │       ├── delete-dialog.js  # dialog hapus (sampah/permanen) & confirmDeleteItem
 │       ├── pwa.js            # registrasi SW, banner offline/pembaruan, tombol pasang
 │       ├── bookmarklet.js    # dialog bookmarklet & consumePendingAddFromUrl
-│       └── shortcuts.js      # shortcut keyboard & dialog bantuan
+│       ├── shortcuts.js      # shortcut keyboard & dialog bantuan
+│       ├── header-menu.js    # menu utilitas header (bottom sheet di mobile)
+│       └── filter-sheet.js   # bottom sheet filter mobile
 ├── docker-compose.yml
 ├── init.sql
 ├── README.md
@@ -304,5 +356,6 @@ bookmark-snippet-vault/
 ├── TASK.md
 ├── QA-REPORT-V2.md
 ├── QA-REPORT-V3.md
+├── QA-REPORT-V4.md
 └── .gitignore
 ```
