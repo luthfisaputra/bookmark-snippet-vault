@@ -970,20 +970,89 @@ textarea {
 
 .view-filter {
   min-width: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 }
 
-.segmented.segmented--view {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.view-nav {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
-  padding: 2px;
-  width: 100%;
 }
 
-.segmented--view .segment-label {
-  min-height: 34px;
-  padding: 4px 10px;
-  font-size: var(--text-label);
+.view-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 10px 7px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-secondary);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    color var(--transition);
+}
+
+.view-nav-item input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
+  border: 0;
+}
+
+.view-nav-item::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--transition);
+}
+
+.view-nav-item:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.view-nav-item:has(input:checked) {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.view-nav-item:has(input:checked)::before {
+  background: var(--primary);
+}
+
+.view-nav-item:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.view-nav-icon {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+}
+
+.view-nav-label {
+  min-width: 0;
+}
+
+.view-nav-add {
+  display: none;
 }
 
 .filter-sidebar .type-filter .segmented {
@@ -3147,10 +3216,6 @@ kbd {
     border: 0;
   }
 
-  .segmented.segmented--view {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .segmented--sheet-type {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -3168,6 +3233,102 @@ kbd {
 @media (max-width: 600px) {
   .brand-sub {
     display: none;
+  }
+
+  .header-add-btn {
+    display: none;
+  }
+
+  .app-shell {
+    margin-bottom: 0;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .view-filter {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    width: 100%;
+    padding: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+    background: var(--surface);
+  }
+
+  .view-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .view-nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    padding: 7px 4px;
+    border-radius: 0;
+    font-size: var(--text-meta);
+    text-align: center;
+  }
+
+  .view-nav-item::before {
+    top: 0;
+    right: 25%;
+    bottom: auto;
+    left: 25%;
+    width: auto;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+  }
+
+  .view-nav-item:hover,
+  .view-nav-item:has(input:checked) {
+    background: transparent;
+  }
+
+  .view-nav-add {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    padding: 5px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: var(--text-meta);
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .view-nav-add-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-md);
+    background: var(--primary-solid);
+    color: var(--on-primary);
+  }
+
+  .view-nav-add-icon .icon {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .view-nav-add:hover .view-nav-add-icon {
+    background: var(--primary-solid-hover);
+  }
+
+  .view-nav-add:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
   }
 
   .section-header h2 {
@@ -3302,7 +3463,7 @@ kbd {
 
   .toast-region {
     right: 12px;
-    bottom: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     width: auto;
   }

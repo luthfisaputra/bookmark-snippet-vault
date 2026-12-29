@@ -19,6 +19,7 @@ import {
   languageInput,
   notesInput,
   openAddItemButton,
+  openAddMobileButton,
   tagChips,
   tagInput,
   tagInputWrap,
@@ -526,6 +527,7 @@ export function initItemForm(handlers = {}) {
   lastFormField = titleInput;
 
   openAddItemButton.addEventListener('click', () => openAddDialog());
+  openAddMobileButton.addEventListener('click', () => openAddDialog());
   itemDialogClose.addEventListener('click', requestCloseItemDialog);
   itemCancel.addEventListener('click', requestCloseItemDialog);
   discardCancel.addEventListener('click', () => {

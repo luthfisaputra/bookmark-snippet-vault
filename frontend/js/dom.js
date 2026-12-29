@@ -38,6 +38,7 @@ export let sheetTagOptions;
 export let sheetTagEmpty;
 
 export let openAddItemButton;
+export let openAddMobileButton;
 export let itemDialog;
 export let itemForm;
 export let itemFormHeading;
@@ -173,6 +174,7 @@ export function initDom() {
   sheetTagEmpty = document.querySelector('#sheet-tag-empty');
 
   openAddItemButton = document.querySelector('#open-add-item');
+  openAddMobileButton = document.querySelector('#open-add-mobile');
   itemDialog = document.querySelector('#item-dialog');
   itemForm = document.querySelector('#item-form');
   itemFormHeading = document.querySelector('#item-form-heading');

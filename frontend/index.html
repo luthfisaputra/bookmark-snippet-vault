@@ -473,22 +473,45 @@
       <aside class="filter-sidebar" aria-label="Filter dan pengurutan">
         <fieldset class="filter-group view-filter" id="view-filter">
           <legend class="filter-group-label">Tampilan</legend>
-          <div class="segmented segmented--filter segmented--view">
-            <label class="segment">
+          <div class="view-nav">
+            <label class="view-nav-item">
               <input type="radio" name="view-filter" value="active" checked />
-              <span class="segment-label">Aktif</span>
+              <svg class="icon view-nav-icon" aria-hidden="true">
+                <use href="#icon-bookmark" />
+              </svg>
+              <span class="view-nav-label">Aktif</span>
             </label>
-            <label class="segment">
+            <label class="view-nav-item">
               <input type="radio" name="view-filter" value="favorites" />
-              <span class="segment-label">Favorit</span>
+              <svg class="icon view-nav-icon" aria-hidden="true">
+                <use href="#icon-star" />
+              </svg>
+              <span class="view-nav-label">Favorit</span>
             </label>
-            <label class="segment">
+            <button
+              type="button"
+              class="view-nav-add"
+              id="open-add-mobile"
+              aria-label="Tambah item"
+            >
+              <span class="view-nav-add-icon" aria-hidden="true">
+                <svg class="icon"><use href="#icon-plus" /></svg>
+              </span>
+              <span class="view-nav-label">Tambah</span>
+            </button>
+            <label class="view-nav-item">
               <input type="radio" name="view-filter" value="archived" />
-              <span class="segment-label">Arsip</span>
+              <svg class="icon view-nav-icon" aria-hidden="true">
+                <use href="#icon-archive" />
+              </svg>
+              <span class="view-nav-label">Arsip</span>
             </label>
-            <label class="segment">
+            <label class="view-nav-item">
               <input type="radio" name="view-filter" value="trash" />
-              <span class="segment-label">Sampah</span>
+              <svg class="icon view-nav-icon" aria-hidden="true">
+                <use href="#icon-trash" />
+              </svg>
+              <span class="view-nav-label">Sampah</span>
             </label>
           </div>
         </fieldset>
