@@ -102,6 +102,35 @@ describe('Aset statis PWA (manifest & ikon)', () => {
     }
   });
 
+  test('semua font self-host dapat diakses (200) dengan Content-Type font/woff2', async () => {
+    const fontPaths = [
+      '/fonts/instrument-sans-variable.woff2',
+      '/fonts/instrument-serif-regular.woff2',
+      '/fonts/instrument-serif-italic.woff2',
+      '/fonts/jetbrains-mono-variable.woff2',
+    ];
+
+    for (const fontPath of fontPaths) {
+      const response = await request(app)
+        .get(fontPath)
+        .buffer(true)
+        .parse(parseBinaryResponse)
+        .expect(200);
+
+      assert.match(
+        response.headers['content-type'],
+        /^font\/woff2(?:\s*;|$)/i,
+        `${fontPath} harus bertipe font/woff2`,
+      );
+      assert.ok(response.body.length > 0, `${fontPath} tidak boleh kosong`);
+      assert.equal(
+        response.body.subarray(0, 4).toString('ascii'),
+        'wOF2',
+        `${fontPath} harus berformat WOFF2`,
+      );
+    }
+  });
+
   test('index.html memuat link manifest, favicon, dan apple-touch-icon', async () => {
     const response = await request(app).get('/').expect(200);
     assert.match(response.headers['content-type'], /^text\/html(?:\s*;|$)/i);
