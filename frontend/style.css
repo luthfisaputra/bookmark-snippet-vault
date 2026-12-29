@@ -466,7 +466,7 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   animation: popover-in 120ms ease-out;
 }
 
@@ -561,7 +561,7 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   animation: popover-in 120ms ease-out;
 }
 
@@ -627,7 +627,9 @@ textarea:focus-visible {
   gap: 10px;
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
   font-size: var(--text-label);
   font-weight: 500;
   line-height: 1.45;
@@ -635,20 +637,21 @@ textarea:focus-visible {
 
 .status-banner--offline {
   border-color: var(--warning-border);
-  background: var(--warning-soft);
-  color: var(--warning);
 }
 
 .status-banner--update {
   border-color: var(--primary-border);
-  background: var(--primary-soft);
-  color: var(--text);
 }
 
 .status-banner-icon {
   flex: 0 0 auto;
   width: 1.0625rem;
   height: 1.0625rem;
+  color: var(--text-muted);
+}
+
+.status-banner--offline .status-banner-icon {
+  color: var(--warning);
 }
 
 .status-banner--update .status-banner-icon {
@@ -659,6 +662,7 @@ textarea:focus-visible {
   flex: 1;
   min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .status-banner-action {
@@ -1257,13 +1261,14 @@ textarea {
   z-index: 30;
   display: flex;
   flex-direction: column;
-  width: min(300px, calc(100vw - 48px));
-  max-height: min(340px, 60vh);
+  width: min(300px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(340px, 60dvh);
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   animation: popover-in 120ms ease-out;
 }
 
@@ -1339,8 +1344,8 @@ textarea {
 .tag-option-count {
   flex: 0 0 auto;
   min-width: 24px;
-  padding: 1px 7px;
-  border-radius: 999px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
   background: var(--neutral-chip);
   color: var(--text-muted);
   font-size: var(--text-meta);
@@ -1373,7 +1378,7 @@ textarea {
   justify-content: center;
   gap: 6px;
   width: 100%;
-  min-height: 32px;
+  min-height: 36px;
   font-size: var(--text-label);
 }
 
@@ -1411,9 +1416,10 @@ textarea {
   align-items: center;
   gap: 2px;
   max-width: 100%;
+  min-height: 28px;
   padding: 3px 3px 3px 10px;
   border: 1px solid var(--primary-border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--primary-soft);
   color: var(--primary);
   font-size: var(--text-meta);
@@ -1436,7 +1442,7 @@ textarea {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   transition: background-color var(--transition);
@@ -1495,7 +1501,7 @@ textarea {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--primary-solid);
   color: var(--on-primary);
   font-size: var(--text-meta);
@@ -1751,7 +1757,7 @@ textarea {
   gap: 10px;
   padding: 56px 24px;
   border-bottom: 1px solid var(--border);
-  background: transparent;
+  background: var(--surface);
   text-align: center;
 }
 
@@ -1778,6 +1784,7 @@ textarea {
 
 .items-state-title {
   margin: 0;
+  color: var(--text);
   font-family: var(--font-serif);
   font-size: 24px;
   font-weight: 400;
@@ -1790,6 +1797,10 @@ textarea {
   margin: 0 0 10px;
   color: var(--text-muted);
   font-size: var(--text-secondary);
+}
+
+.items-state .btn {
+  min-width: 180px;
 }
 
 /* Item card */
@@ -3060,11 +3071,11 @@ kbd {
 .tag-suggestion {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  padding: 3px 8px;
+  min-height: 32px;
+  padding: 4px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
+  background: var(--surface);
   color: var(--text-muted);
   font-size: var(--text-meta);
   font-weight: 500;
@@ -3076,7 +3087,7 @@ kbd {
 }
 
 .tag-suggestion:hover {
-  border-color: var(--border-strong);
+  border-color: var(--primary-border);
   background: var(--primary-soft);
   color: var(--primary);
 }
@@ -3101,16 +3112,15 @@ kbd {
   gap: 10px;
   padding: 12px 12px 12px 14px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--success);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
   pointer-events: auto;
   animation: toast-in 180ms ease-out;
 }
 
 .toast--error {
-  border-left-color: var(--danger);
+  border-color: var(--danger-border);
 }
 
 .toast-icon {
@@ -3125,11 +3135,13 @@ kbd {
 
 .toast-message {
   flex: 1;
+  min-width: 0;
   margin: 0;
   color: var(--text);
-  font-size: var(--text-label);
+  font-size: var(--text-secondary);
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .toast-close {
@@ -3137,8 +3149,8 @@ kbd {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -3403,7 +3415,7 @@ kbd {
     border: 0;
     border-top: 1px solid var(--border);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: var(--shadow-lg);
+    box-shadow: none;
     animation: sheet-in 180ms ease-out;
   }
 
@@ -3650,8 +3662,8 @@ kbd {
   }
 
   .icon-btn-sm {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .theme-option-content {
@@ -3673,7 +3685,7 @@ kbd {
   }
 
   .tag-popover-search input[type="search"] {
-    min-height: 40px;
+    min-height: 44px;
     font-size: 1rem;
   }
 
@@ -3686,9 +3698,14 @@ kbd {
     height: 32px;
   }
 
+  .filter-chip {
+    min-height: 44px;
+    padding: 0 0 0 12px;
+  }
+
   .filter-chip-remove {
-    width: 30px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
   }
 
   .item-tag {
@@ -3697,8 +3714,8 @@ kbd {
   }
 
   .tag-suggestion {
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 44px;
+    padding: 8px 12px;
   }
 
   .code-toggle {
@@ -3706,13 +3723,13 @@ kbd {
   }
 
   .link-button {
-    min-height: 36px;
-    padding: 6px 4px;
+    min-height: 44px;
+    padding: 8px 6px;
   }
 
   .toast-close {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 }
 
