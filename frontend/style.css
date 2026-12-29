@@ -256,12 +256,14 @@ textarea:focus-visible {
 
 .app-header-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   width: min(960px, calc(100% - 32px));
   min-height: 64px;
   margin: 0 auto;
+  padding: 8px 0;
 }
 
 .brand {
@@ -310,9 +312,13 @@ textarea:focus-visible {
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  flex: 0 0 auto;
+  justify-content: flex-end;
+  flex: 0 1 auto;
   gap: 8px;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 /* Theme picker */
@@ -2537,13 +2543,25 @@ kbd {
   }
 }
 
+@media (max-width: 720px) {
+  .header-action-btn {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+  }
+
+  .header-action-btn .btn-label {
+    display: none;
+  }
+}
+
 @media (max-width: 600px) {
   .brand-sub {
     display: none;
   }
 
   .app-header-inner {
-    gap: 10px;
+    gap: 8px 10px;
   }
 
   .header-actions {
@@ -2554,10 +2572,6 @@ kbd {
     width: 44px;
     min-width: 44px;
     padding: 0;
-  }
-
-  .header-action-btn .btn-label {
-    display: none;
   }
 
   .theme-menu {

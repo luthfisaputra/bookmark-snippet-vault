@@ -95,6 +95,7 @@ export let tagChips;
 export let tagSuggestions;
 export let tagSuggestionsList;
 
+export let installAppButton;
 export let offlineBanner;
 export let updateBanner;
 export let updateReloadButton;
@@ -204,6 +205,7 @@ export function initDom() {
   tagSuggestions = document.querySelector('#tag-suggestions');
   tagSuggestionsList = document.querySelector('#tag-suggestions-list');
 
+  installAppButton = document.querySelector('#install-app');
   offlineBanner = document.querySelector('#offline-banner');
   updateBanner = document.querySelector('#update-banner');
   updateReloadButton = document.querySelector('#update-reload');

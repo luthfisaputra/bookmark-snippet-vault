@@ -1,8 +1,97 @@
-import { offlineBanner, updateBanner, updateReloadButton } from './dom.js';
+import {
+  installAppButton,
+  offlineBanner,
+  updateBanner,
+  updateReloadButton,
+} from './dom.js';
+import { showToast } from './ui.js';
 
 let waitingWorker = null;
 let shouldReloadOnControllerChange = false;
 let isReloading = false;
+let deferredInstallPrompt = null;
+
+function isStandaloneMode() {
+  const matchesDisplayMode =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  const isIosStandalone = window.navigator.standalone === true;
+  return matchesDisplayMode || isIosStandalone;
+}
+
+function hideInstallButton() {
+  if (!installAppButton) {
+    return;
+  }
+  installAppButton.hidden = true;
+  installAppButton.disabled = false;
+}
+
+function showInstallButton() {
+  if (!installAppButton || isStandaloneMode() || !deferredInstallPrompt) {
+    return;
+  }
+  installAppButton.hidden = false;
+  installAppButton.disabled = false;
+}
+
+function initInstallPrompt() {
+  hideInstallButton();
+
+  if (!installAppButton) {
+    return;
+  }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    if (isStandaloneMode()) {
+      deferredInstallPrompt = null;
+      hideInstallButton();
+      return;
+    }
+    deferredInstallPrompt = event;
+    showInstallButton();
+  });
+
+  installAppButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) {
+      hideInstallButton();
+      return;
+    }
+
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    installAppButton.disabled = true;
+
+    try {
+      await promptEvent.prompt();
+      await promptEvent.userChoice;
+    } catch {
+      // Abaikan jika prompt pemasangan dibatalkan atau gagal dibuka.
+    } finally {
+      hideInstallButton();
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    hideInstallButton();
+    showToast('Aplikasi berhasil dipasang.');
+  });
+
+  if (typeof window.matchMedia === 'function') {
+    const standaloneMedia = window.matchMedia('(display-mode: standalone)');
+    const handleStandaloneChange = () => {
+      if (standaloneMedia.matches) {
+        deferredInstallPrompt = null;
+        hideInstallButton();
+      }
+    };
+    if (typeof standaloneMedia.addEventListener === 'function') {
+      standaloneMedia.addEventListener('change', handleStandaloneChange);
+    }
+  }
+}
 
 function syncOfflineBanner() {
   if (!offlineBanner) {
@@ -94,5 +183,6 @@ export function initPwa() {
   syncOfflineBanner();
   window.addEventListener('offline', syncOfflineBanner);
   window.addEventListener('online', syncOfflineBanner);
+  initInstallPrompt();
   registerServiceWorker();
 }
