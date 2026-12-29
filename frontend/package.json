@@ -2,6 +2,6 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "check": "node --check js/*.js"
+    "check": "node --check sw.js js/*.js"
   }
 }

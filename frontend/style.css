@@ -444,6 +444,61 @@ textarea:focus-visible {
 
 /* Layout */
 
+.status-banners {
+  display: grid;
+  gap: 8px;
+  width: min(960px, calc(100% - 32px));
+  margin: 16px auto 0;
+}
+
+.status-banners:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.status-banner--offline {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.status-banner--update {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
+.status-banner-icon {
+  flex: 0 0 auto;
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+.status-banner--update .status-banner-icon {
+  color: var(--primary);
+}
+
+.status-banner-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.status-banner-action {
+  flex: 0 0 auto;
+}
+
 .app-shell {
   width: min(960px, calc(100% - 32px));
   margin: 28px auto 64px;
@@ -2460,6 +2515,7 @@ kbd {
 
 @media (max-width: 760px) {
   .app-header-inner,
+  .status-banners,
   .app-shell {
     width: min(100% - 24px, 960px);
   }
@@ -2599,6 +2655,14 @@ kbd {
     bottom: 12px;
     left: 12px;
     width: auto;
+  }
+
+  .status-banner--update {
+    flex-wrap: wrap;
+  }
+
+  .status-banner-action {
+    width: 100%;
   }
 }
 

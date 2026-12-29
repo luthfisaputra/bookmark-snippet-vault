@@ -24,6 +24,7 @@ import {
 import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
 import { initTagManager, syncTagManagerList } from './tag-manager.js';
 import { initBackup } from './backup.js';
+import { initPwa } from './pwa.js';
 
 function initApp() {
   initDom();
@@ -59,6 +60,7 @@ function initApp() {
   initTitleAutofill();
   initDeleteDialog();
   initBackup();
+  initPwa();
 
   initTheme();
   initThemeControls();

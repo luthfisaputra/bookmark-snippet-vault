@@ -95,6 +95,10 @@ export let tagChips;
 export let tagSuggestions;
 export let tagSuggestionsList;
 
+export let offlineBanner;
+export let updateBanner;
+export let updateReloadButton;
+
 export let toastRegion;
 
 export function initDom() {
@@ -199,6 +203,10 @@ export function initDom() {
   tagChips = document.querySelector('#tag-chips');
   tagSuggestions = document.querySelector('#tag-suggestions');
   tagSuggestionsList = document.querySelector('#tag-suggestions-list');
+
+  offlineBanner = document.querySelector('#offline-banner');
+  updateBanner = document.querySelector('#update-banner');
+  updateReloadButton = document.querySelector('#update-reload');
 
   toastRegion = document.querySelector('#toast-region');
 }

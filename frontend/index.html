@@ -159,6 +159,15 @@
         <path d="m7.5 8.5 4.5-4.5 4.5 4.5" />
         <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />
       </symbol>
+      <symbol id="icon-wifi-off" viewBox="0 0 24 24">
+        <path d="m2 2 20 20" />
+        <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+        <path d="M5 12.86a10 10 0 0 1 5.17-2.69" />
+        <path d="M19 12.86a10 10 0 0 0-2.01-1.52" />
+        <path d="M2 8.82a15 15 0 0 1 4.17-2.65" />
+        <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" />
+        <path d="M12 20h.01" />
+      </symbol>
     </svg>
 
     <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
@@ -293,6 +302,44 @@
         </div>
       </div>
     </header>
+
+    <div class="status-banners">
+      <div
+        id="offline-banner"
+        class="status-banner status-banner--offline"
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <svg class="icon status-banner-icon" aria-hidden="true">
+          <use href="#icon-wifi-off" />
+        </svg>
+        <p class="status-banner-text">
+          Anda sedang offline. Tampilan aplikasi tetap tersedia, tetapi memuat
+          atau menyimpan data memerlukan koneksi.
+        </p>
+      </div>
+
+      <div
+        id="update-banner"
+        class="status-banner status-banner--update"
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <svg class="icon status-banner-icon" aria-hidden="true">
+          <use href="#icon-refresh" />
+        </svg>
+        <p class="status-banner-text">Versi baru aplikasi tersedia.</p>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm status-banner-action"
+          id="update-reload"
+        >
+          Muat ulang
+        </button>
+      </div>
+    </div>
 
     <main class="app-shell">
       <section class="toolbar" role="search" aria-label="Pencarian dan filter">
