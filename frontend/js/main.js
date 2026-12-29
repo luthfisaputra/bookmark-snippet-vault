@@ -7,6 +7,7 @@ import {
   initFilters,
   refreshTagPopoverOptions,
   resetFilters,
+  setView,
 } from './filters.js';
 import { initTags, refreshTagMeta } from './tags.js';
 import {
@@ -25,6 +26,12 @@ import { initDeleteDialog, openDeleteDialog } from './delete-dialog.js';
 import { initTagManager, syncTagManagerList } from './tag-manager.js';
 import { initBackup } from './backup.js';
 import { initPwa } from './pwa.js';
+import {
+  consumePendingAddFromUrl,
+  initBookmarklet,
+  openBookmarkletDialog,
+} from './bookmarklet.js';
+import { initShortcuts } from './shortcuts.js';
 
 function initApp() {
   initDom();
@@ -60,12 +67,22 @@ function initApp() {
   initTitleAutofill();
   initDeleteDialog();
   initBackup();
+  initBookmarklet();
+  initShortcuts({
+    onOpenAdd: () => openAddDialog(),
+    onSetView: setView,
+    onOpenBookmarklet: openBookmarkletDialog,
+  });
   initPwa();
 
   initTheme();
   initThemeControls();
+  const pendingAdd = consumePendingAddFromUrl();
   applyFiltersFromUrl();
   refreshTagMeta();
+  if (pendingAdd) {
+    openAddDialog(pendingAdd);
+  }
 }
 
 initApp();

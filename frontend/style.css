@@ -808,9 +808,30 @@ textarea {
   white-space: nowrap;
 }
 
+.toolbar-controls-end {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
 .sort-field {
   flex: 0 0 auto;
   min-width: 168px;
+}
+
+.shortcuts-button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.shortcuts-button:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: var(--surface-subtle);
+  color: var(--text);
 }
 
 .sort-field select {
@@ -2204,6 +2225,115 @@ kbd {
   font-weight: 500;
 }
 
+/* Bookmarklet dialog */
+
+.modal--bookmarklet {
+  width: min(540px, calc(100vw - 32px));
+}
+
+.bookmarklet-drag-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+}
+
+.bookmarklet-drag-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.bookmarklet-link {
+  cursor: grab;
+}
+
+.bookmarklet-link:active {
+  cursor: grabbing;
+}
+
+.bookmarklet-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+.bookmarklet-copy-btn {
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+.bookmarklet-copy-btn .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.bookmarklet-copy-btn.copied {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.bookmarklet-code {
+  min-height: 92px;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  word-break: break-all;
+}
+
+/* Shortcuts dialog */
+
+.modal--shortcuts {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.shortcuts-list {
+  display: grid;
+  margin: 0;
+}
+
+.shortcuts-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 2px;
+}
+
+.shortcuts-item:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcuts-item dt {
+  color: var(--text);
+  font-size: 0.875rem;
+  min-width: 0;
+}
+
+.shortcuts-item dd {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.shortcuts-item kbd {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 /* Fieldset segmented control */
 
 .type-fieldset {
@@ -2543,7 +2673,7 @@ kbd {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .header-action-btn {
     width: 40px;
     min-width: 40px;
@@ -2591,7 +2721,12 @@ kbd {
     align-items: stretch;
   }
 
+  .toolbar-controls-end {
+    width: 100%;
+  }
+
   .sort-field {
+    flex: 1 1 auto;
     min-width: 0;
   }
 
@@ -2769,7 +2904,8 @@ kbd {
     min-height: 44px;
   }
 
-  .icon-btn {
+  .icon-btn,
+  .shortcuts-button {
     width: 44px;
     height: 44px;
   }

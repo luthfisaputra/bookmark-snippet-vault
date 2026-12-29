@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_NAME = `vault-shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -12,6 +12,7 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
   '/js/api.js',
   '/js/backup.js',
+  '/js/bookmarklet.js',
   '/js/delete-dialog.js',
   '/js/dialogs.js',
   '/js/dom.js',
@@ -22,6 +23,7 @@ const PRECACHE_URLS = [
   '/js/main.js',
   '/js/preview.js',
   '/js/pwa.js',
+  '/js/shortcuts.js',
   '/js/state.js',
   '/js/tag-manager.js',
   '/js/tags.js',

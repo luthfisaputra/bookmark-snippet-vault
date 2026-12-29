@@ -235,6 +235,14 @@ function applyFiltersNow() {
   fetchItems();
 }
 
+export function setView(view) {
+  if (!Object.hasOwn(VIEW_LABELS, view)) return;
+
+  state.filters.view = view;
+  syncViewFilterControls();
+  applyFiltersNow();
+}
+
 export function applyFiltersFromUrl() {
   window.clearTimeout(searchTimer);
   state.filters = readFiltersFromUrl();

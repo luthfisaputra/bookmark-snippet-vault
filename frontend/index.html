@@ -173,6 +173,22 @@
         <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" />
         <path d="M12 20h.01" />
       </symbol>
+      <symbol id="icon-link" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.2 4.72" />
+        <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.62-1.62" />
+      </symbol>
+      <symbol id="icon-keyboard" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <path d="M6 9h.01" />
+        <path d="M10 9h.01" />
+        <path d="M14 9h.01" />
+        <path d="M18 9h.01" />
+        <path d="M6 12.5h.01" />
+        <path d="M10 12.5h.01" />
+        <path d="M14 12.5h.01" />
+        <path d="M18 12.5h.01" />
+        <path d="M8 16h8" />
+      </symbol>
     </svg>
 
     <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
@@ -287,6 +303,17 @@
           <button
             type="button"
             class="btn btn-secondary header-action-btn"
+            id="open-bookmarklet"
+            aria-label="Bookmarklet simpan cepat"
+            title="Bookmarklet simpan cepat (b)"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-link" /></svg>
+            <span class="btn-label">Bookmarklet</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-secondary header-action-btn"
             id="export-backup"
             aria-label="Ekspor backup JSON"
             title="Ekspor backup JSON"
@@ -383,16 +410,30 @@
             </div>
           </fieldset>
 
-          <div class="sort-field">
-            <label class="visually-hidden" for="sort-filter"
-              >Urutkan daftar</label
+          <div class="toolbar-controls-end">
+            <div class="sort-field">
+              <label class="visually-hidden" for="sort-filter"
+                >Urutkan daftar</label
+              >
+              <select id="sort-filter" name="sort">
+                <option value="newest">Terbaru</option>
+                <option value="oldest">Terlama</option>
+                <option value="title">Judul A–Z</option>
+                <option value="updated">Terakhir diperbarui</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              class="icon-btn shortcuts-button"
+              id="shortcuts-open"
+              aria-label="Pintasan keyboard"
+              title="Pintasan keyboard (?)"
             >
-            <select id="sort-filter" name="sort">
-              <option value="newest">Terbaru</option>
-              <option value="oldest">Terlama</option>
-              <option value="title">Judul A–Z</option>
-              <option value="updated">Terakhir diperbarui</option>
-            </select>
+              <svg class="icon" aria-hidden="true">
+                <use href="#icon-keyboard" />
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -947,6 +988,174 @@
           </div>
         </footer>
       </form>
+    </dialog>
+
+    <dialog
+      id="bookmarklet-dialog"
+      class="modal modal--bookmarklet"
+      aria-labelledby="bookmarklet-dialog-heading"
+      aria-describedby="bookmarklet-dialog-subtitle"
+    >
+      <header class="modal-header">
+        <div>
+          <h2 id="bookmarklet-dialog-heading">Bookmarklet</h2>
+          <p id="bookmarklet-dialog-subtitle" class="modal-subtitle">
+            Simpan halaman web dari situs mana pun langsung ke Vault.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="bookmarklet-close"
+          aria-label="Tutup dialog bookmarklet"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <div class="bookmarklet-drag-box">
+          <p class="bookmarklet-drag-label">
+            Seret tombol ini ke bilah bookmark browser Anda:
+          </p>
+          <a
+            id="bookmarklet-link"
+            class="btn btn-primary bookmarklet-link"
+            href="#"
+            draggable="true"
+          >
+            <svg class="icon" aria-hidden="true">
+              <use href="#icon-bookmark" />
+            </svg>
+            <span>Simpan ke Vault</span>
+          </a>
+        </div>
+
+        <ol class="bookmarklet-steps">
+          <li>
+            Seret tombol <strong>Simpan ke Vault</strong> ke bilah bookmark
+            browser, atau salin kode di bawah lalu buat bookmark secara manual.
+          </li>
+          <li>
+            Saat membuka halaman web, klik bookmarklet tersebut. Tab Vault akan
+            terbuka dengan URL dan judul sudah terisi otomatis.
+          </li>
+        </ol>
+
+        <div class="form-field">
+          <div class="field-label-row">
+            <label for="bookmarklet-code">Kode bookmarklet</label>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm bookmarklet-copy-btn"
+              id="bookmarklet-copy"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#icon-copy" />
+              </svg>
+              <span class="btn-label">Salin kode</span>
+            </button>
+          </div>
+          <textarea
+            id="bookmarklet-code"
+            class="code-input bookmarklet-code"
+            rows="4"
+            readonly
+            spellcheck="false"
+            aria-describedby="bookmarklet-code-hint"
+          ></textarea>
+          <p class="field-hint" id="bookmarklet-code-hint">
+            Dibuat khusus untuk alamat Vault saat ini.
+          </p>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <span class="modal-shortcut" aria-hidden="true">
+          <kbd>Esc</kbd> tutup
+        </span>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="bookmarklet-done">
+            Selesai
+          </button>
+        </div>
+      </footer>
+    </dialog>
+
+    <dialog
+      id="shortcuts-dialog"
+      class="modal modal--shortcuts"
+      aria-labelledby="shortcuts-dialog-heading"
+      aria-describedby="shortcuts-dialog-subtitle"
+    >
+      <header class="modal-header">
+        <div>
+          <h2 id="shortcuts-dialog-heading">Pintasan keyboard</h2>
+          <p id="shortcuts-dialog-subtitle" class="modal-subtitle">
+            Gunakan pintasan saat fokus tidak berada di kolom input atau dialog.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="shortcuts-close"
+          aria-label="Tutup dialog pintasan keyboard"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <dl class="shortcuts-list">
+          <div class="shortcuts-item">
+            <dt>Fokus ke pencarian</dt>
+            <dd><kbd>/</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Tambah item baru</dt>
+            <dd><kbd>n</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Pindah ke tampilan Aktif</dt>
+            <dd><kbd>1</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Pindah ke tampilan Favorit</dt>
+            <dd><kbd>2</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Pindah ke tampilan Arsip</dt>
+            <dd><kbd>3</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Pindah ke tampilan Sampah</dt>
+            <dd><kbd>4</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Buka dialog bookmarklet</dt>
+            <dd><kbd>b</kbd></dd>
+          </div>
+          <div class="shortcuts-item">
+            <dt>Buka bantuan pintasan</dt>
+            <dd><kbd>?</kbd></dd>
+          </div>
+        </dl>
+        <p class="field-hint">
+          Di dalam form tambah/edit, gunakan <kbd>Ctrl</kbd>/<kbd>⌘</kbd> +
+          <kbd>Enter</kbd> untuk menyimpan.
+        </p>
+      </div>
+
+      <footer class="modal-footer">
+        <span class="modal-shortcut" aria-hidden="true">
+          <kbd>Esc</kbd> tutup
+        </span>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="shortcuts-done">
+            Selesai
+          </button>
+        </div>
+      </footer>
     </dialog>
 
     <div id="toast-region" class="toast-region"></div>

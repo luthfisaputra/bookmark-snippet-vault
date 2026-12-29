@@ -100,6 +100,19 @@ export let offlineBanner;
 export let updateBanner;
 export let updateReloadButton;
 
+export let openBookmarkletButton;
+export let bookmarkletDialog;
+export let bookmarkletClose;
+export let bookmarkletDone;
+export let bookmarkletLink;
+export let bookmarkletCode;
+export let bookmarkletCopy;
+
+export let shortcutsOpenButton;
+export let shortcutsDialog;
+export let shortcutsClose;
+export let shortcutsDone;
+
 export let toastRegion;
 
 export function initDom() {
@@ -209,6 +222,19 @@ export function initDom() {
   offlineBanner = document.querySelector('#offline-banner');
   updateBanner = document.querySelector('#update-banner');
   updateReloadButton = document.querySelector('#update-reload');
+
+  openBookmarkletButton = document.querySelector('#open-bookmarklet');
+  bookmarkletDialog = document.querySelector('#bookmarklet-dialog');
+  bookmarkletClose = document.querySelector('#bookmarklet-close');
+  bookmarkletDone = document.querySelector('#bookmarklet-done');
+  bookmarkletLink = document.querySelector('#bookmarklet-link');
+  bookmarkletCode = document.querySelector('#bookmarklet-code');
+  bookmarkletCopy = document.querySelector('#bookmarklet-copy');
+
+  shortcutsOpenButton = document.querySelector('#shortcuts-open');
+  shortcutsDialog = document.querySelector('#shortcuts-dialog');
+  shortcutsClose = document.querySelector('#shortcuts-close');
+  shortcutsDone = document.querySelector('#shortcuts-done');
 
   toastRegion = document.querySelector('#toast-region');
 }

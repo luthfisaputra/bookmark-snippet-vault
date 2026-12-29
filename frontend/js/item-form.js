@@ -372,10 +372,33 @@ function resetFormState() {
   renderTagSuggestions();
 }
 
-export function openAddDialog() {
+export function openAddDialog(prefill = null) {
   if (itemDialog.open) return;
 
   resetFormState();
+
+  if (prefill && typeof prefill === 'object') {
+    const type = prefill.type === 'snippet' ? 'snippet' : 'bookmark';
+    typeInputs.forEach((input) => {
+      input.checked = input.value === type;
+    });
+    syncTypeFields();
+    hooks.onSyncTitleFetch?.();
+
+    if (typeof prefill.url === 'string' && type === 'bookmark') {
+      urlInput.value = prefill.url;
+    }
+
+    if (typeof prefill.title === 'string') {
+      const trimmedTitle = prefill.title.trim().slice(0, 150);
+      if (trimmedTitle) {
+        titleInput.value = trimmedTitle;
+        state.titleManual = true;
+        state.autoFilledTitle = null;
+      }
+    }
+  }
+
   state.initialFormSnapshot = getFormSnapshot();
   itemDialog.showModal();
   titleInput.focus();
@@ -502,7 +525,7 @@ export function initItemForm(handlers = {}) {
   hooks = { ...hooks, ...handlers };
   lastFormField = titleInput;
 
-  openAddItemButton.addEventListener('click', openAddDialog);
+  openAddItemButton.addEventListener('click', () => openAddDialog());
   itemDialogClose.addEventListener('click', requestCloseItemDialog);
   itemCancel.addEventListener('click', requestCloseItemDialog);
   discardCancel.addEventListener('click', () => {
