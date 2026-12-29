@@ -42,6 +42,14 @@ let loadMoreInFlight = false;
 let cardMenuCounter = 0;
 let activeCardMenu = null;
 
+function isVisibleElement(element) {
+  return (
+    element instanceof HTMLElement &&
+    element.isConnected &&
+    element.getClientRects().length > 0
+  );
+}
+
 function closeCardMenu({ restoreFocus = false } = {}) {
   if (!activeCardMenu) return;
 
@@ -50,8 +58,12 @@ function closeCardMenu({ restoreFocus = false } = {}) {
   menu.hidden = true;
   button.setAttribute('aria-expanded', 'false');
 
-  if (restoreFocus && button.isConnected) {
-    button.focus();
+  if (restoreFocus) {
+    if (isVisibleElement(button)) {
+      button.focus();
+    } else {
+      focusItemsHeading();
+    }
   }
 }
 
@@ -70,8 +82,28 @@ function openCardMenu(button, menu) {
   }
 }
 
+function syncBottomNavHeight() {
+  const nav = document.getElementById('view-filter');
+  if (!nav) return;
+
+  const root = document.documentElement;
+  const update = () => {
+    const isFixed = getComputedStyle(nav).position === 'fixed';
+    const height = isFixed ? Math.ceil(nav.getBoundingClientRect().height) : 0;
+    root.style.setProperty('--bottom-nav-height', `${height}px`);
+  };
+
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(update).observe(nav);
+  }
+
+  window.addEventListener('resize', update);
+  update();
+}
+
 export function initItems(handlers = {}) {
   callbacks = { ...callbacks, ...handlers };
+  syncBottomNavHeight();
 
   loadMore.addEventListener('click', () => {
     fetchItems({ append: true });
@@ -166,7 +198,7 @@ function focusAfterCardRefresh(itemId, action) {
     ? card.querySelector(`[data-card-action="${action}"]`)
     : null;
 
-  if (actionButton instanceof HTMLElement) {
+  if (isVisibleElement(actionButton)) {
     actionButton.focus();
   } else {
     focusItemsHeading();
@@ -351,13 +383,25 @@ function createCardMenu(item, card, isTrashView) {
       return;
     }
 
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (
+      event.key !== 'ArrowDown' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
 
     event.preventDefault();
     const items = Array.from(
       menu.querySelectorAll('[role="menuitem"]:not(:disabled)'),
     );
     if (items.length === 0) return;
+
+    if (event.key === 'Home' || event.key === 'End') {
+      items[event.key === 'Home' ? 0 : items.length - 1]?.focus();
+      return;
+    }
 
     const currentIndex = items.indexOf(document.activeElement);
     const delta = event.key === 'ArrowDown' ? 1 : -1;
