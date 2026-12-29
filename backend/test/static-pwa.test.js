@@ -119,6 +119,17 @@ describe('Aset statis PWA (manifest & ikon)', () => {
     );
   });
 
+  test('GET /sw.js mengembalikan 200 dengan Cache-Control: no-cache', async () => {
+    const response = await request(app).get('/sw.js').expect(200);
+
+    assert.match(
+      response.headers['content-type'],
+      /^(?:text|application)\/javascript(?:\s*;|$)/i,
+    );
+    assert.equal(response.headers['cache-control'], 'no-cache');
+    assert.match(response.text, /SKIP_WAITING/);
+  });
+
   test('static middleware tidak mengganggu route /api/*', async () => {
     const health = await request(app).get('/api/health').expect(200);
     assert.deepEqual(health.body, { status: 'ok' });
