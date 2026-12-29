@@ -328,8 +328,10 @@
 >   - Arah visual: **Arsip Editorial** — kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat.
 >   - Tipografi: **Instrument Sans** untuk UI/body, **Instrument Serif** untuk brand & heading, **JetBrains Mono** untuk URL/kode.
 >   - Font di-self-host sebagai WOFF2 di `frontend/fonts/`, tanpa request ke Google Fonts, dan ikut di-precache service worker.
->   - Layout desktop: **sidebar filter + area daftar**; mobile: satu kolom dengan pencarian di atas, tab tampilan, lalu filter ringkas.
-> - **Urutan:** 5.1 → 5.2 → 5.3 → 5.4 → 5.5 → 5.6 → 5.7 → 5.8 → 5.9.
+>   - Layout desktop: **sidebar filter + area daftar**.
+>   - Mobile **first-class sejak awal**, bukan turunan layout desktop: header memakai menu utilitas yang menjadi bottom sheet; pencarian berada di atas, tab tampilan selalu terlihat, dan Tipe/Tag/Urutkan dibuka lewat tombol **Filter** dalam bottom sheet.
+>   - Kartu item mobile: aksi utama + ikon favorit/arsip inline, sedangkan Edit/Hapus/aksi sekunder lain masuk menu tiga titik (atau bottom sheet) di kartu.
+> - **Urutan:** 5.1 → 5.2 → 5.3 → 5.4 → 5.5 → 5.6 → 5.7 → 5.8 → 5.9 → 5.10.
 
 ### 5A. Fondasi visual
 - [ ] **5.1 Tipografi self-host & skala teks**
@@ -345,7 +347,7 @@
 ### 5B. Struktur & navigasi
 - [ ] **5.3 Shell aplikasi: header ringkas, menu utilitas, sidebar filter**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/header-menu.js` (baru), `frontend/js/main.js`, `frontend/js/filters.js`, `frontend/sw.js`, `frontend/style.css`.
-  - **Detail:** header hanya berisi brand, pemilih tema, tombol primer **Tambah item**, dan tombol **Lainnya** yang membuka menu utilitas berisi Pasang aplikasi (tetap `hidden` sampai event install), Bookmarklet, Ekspor, Impor, dan Pintasan keyboard — semua ID lama dipertahankan. Menu mendukung `aria-expanded`, tutup dengan Escape/klik luar, dan mengembalikan fokus. Di desktop, ubah layout menjadi grid sidebar kiri (Tampilan, Tipe, Tag, Urutkan) + area utama (pencarian, filter aktif, daftar); sidebar sticky di bawah header. Pindahkan pencarian ke area utama di atas grid. Di mobile, sidebar runtuh menjadi tab tampilan + baris filter ringkas; header memakai target 44px dan label Tambah disembunyikan di layar sangat sempit dengan `aria-label` tetap ada. Perbarui heading daftar sesuai view aktif melalui `filters.js` (`syncViewHeading()`), tanpa mengubah state/filter. Tambahkan `/js/header-menu.js` ke precache `sw.js`.
+  - **Detail:** header hanya berisi brand, pemilih tema, tombol primer **Tambah item**, dan tombol **Lainnya** yang membuka menu utilitas berisi Pasang aplikasi (tetap `hidden` sampai event install), Bookmarklet, Ekspor, Impor, dan Pintasan keyboard — semua ID lama dipertahankan. Menu mendukung `aria-expanded`, tutup dengan Escape/klik luar, dan mengembalikan fokus. Di desktop, ubah layout menjadi grid sidebar kiri (Tampilan, Tipe, Tag, Urutkan) + area utama (pencarian, filter aktif, daftar); sidebar sticky di bawah header. Pindahkan pencarian ke area utama di atas grid. Di mobile, sidebar runtuh menjadi tab tampilan + baris filter ringkas terlebih dahulu (pola bottom sheet filter dan menu aksi kartu dilanjutkan di task 5.5); menu **Lainnya** berbentuk bottom sheet dengan `100dvh`, scroll internal, dan padding `env(safe-area-inset-bottom)`. Header memakai target 44px, padding `env(safe-area-inset-top)`, dan label Tambah disembunyikan di layar sangat sempit dengan `aria-label` tetap ada. Perbarui heading daftar sesuai view aktif melalui `filters.js` (`syncViewHeading()`), tanpa mengubah state/filter. Tambahkan `/js/header-menu.js` ke precache `sw.js`.
   - **Uji:** semua filter, deep link, reset, paginasi, tag popover, shortcut angka, tombol install/backup/bookmarklet tetap berfungsi; menu bisa ditutup keyboard/klik luar; 320/390 tanpa overflow; sidebar tidak menutupi konten saat di-scroll.
 
 ### 5C. Konten utama
@@ -354,30 +356,35 @@
   - **Detail:** ubah kartu item menjadi baris editorial: tanpa radius/shadow, pemisah garis tipis atas-bawah, hover berupa perubahan latar sangat halus, padding lebih lega. Badge `BOOKMARK`/`SNIPPET` uppercase diganti meta tenang (ikon + label kecil), platform/bahasa menjadi teks inline, tanggal memakai `tabular-nums`. Judul item lebih dominan. URL menjadi tautan monospace tanpa kotak; catatan memakai aturan kiri tipis; blok kode memakai permukaan kontras dengan token baru; preview video tetap 16:9 maks. 440px dengan border tipis. Tag menjadi tautan `#tag` tanpa pill. Kelompokkan aksi: aksi utama (Buka link/Copy) menonjol, favorit/arsip sebagai ikon berlabel aksesibel, Edit dan Hapus lebih tenang; di mobile susun agar Hapus tidak terlempar sendirian. Perbarui skeleton, empty state, dan error state mengikuti bahasa visual yang sama.
   - **Uji:** `npm run check`, semua aksi kartu (copy, buka link, favorit, arsip, restore, hapus permanen, edit) tetap bekerja, catatan multi-baris aman, preview tetap 16:9, tidak ada overflow di 320/390, state kosong tiap view tetap jelas.
 
-- [ ] **5.5 Modal & dialog: bahasa visual editorial**
+- [ ] **5.5 Pola mobile: bottom sheet filter & menu aksi kartu**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/filters.js`, `frontend/js/filter-sheet.js` (baru), `frontend/js/items.js`, `frontend/js/main.js`, `frontend/sw.js`, `frontend/style.css`.
+  - **Detail:** tambah tombol **Filter** di mobile dengan indikator jumlah filter aktif dan dialog bottom sheet `#filter-sheet` berisi Tipe, Tag (daftar + jumlah), dan Urutkan; sinkronkan dengan kontrol sidebar desktop lewat helper di `filters.js` (jangan menduplikasi state); tombol Reset dan Selesai; perubahan filter langsung diterapkan tanpa menutup paksa sheet. Pada kartu mobile, tampilkan aksi utama + ikon favorit/arsip + tombol tiga titik; tombol tersebut membuka menu aksi berisi Edit, Hapus, atau Pulihkan/Hapus permanen sesuai view. Menu aksesibel: Escape, klik luar, fokus kembali, dan aksi destruktif tetap memakai dialog konfirmasi lama. Bottom sheet memakai `100dvh`, padding `env(safe-area-inset-bottom)`, scroll internal, dan input 16px agar tidak memicu zoom iOS. Tambahkan `/js/filter-sheet.js` ke precache `sw.js` dan naikkan versi cache.
+  - **Uji:** `npm run check`; filter dari sheet mengubah query API, URL, chip aktif, dan kontrol desktop; reset mengembalikan filter; menu kartu menampilkan aksi sesuai view; keyboard/Escape/backdrop lulus; 320/390 tanpa overflow; keyboard virtual tidak menutupi input.
+
+- [ ] **5.6 Modal & dialog: bahasa visual editorial**
   - **File:** `frontend/index.html`, `frontend/style.css`.
-  - **Detail:** terapkan permukaan kertas, garis tipis, heading serif, dan spacing baru pada modal tambah/edit, dialog hapus, kelola tag, impor, bookmarklet, pintasan keyboard, serta `#discard-prompt`. Perbesar keterbacaan input (44px di desktop, 16px di mobile), rapikan jarak label-hint-error, buat footer aksi lebih tenang, dan pertahankan mobile bottom sheet. Bedakan modal konfirmasi destruktif dengan aksen danger yang terukur, bukan blok merah besar. Jangan mengubah ID atau alur fokus.
+  - **Detail:** terapkan permukaan kertas, garis tipis, heading serif, dan spacing baru pada modal tambah/edit, dialog hapus, kelola tag, impor, bookmarklet, pintasan keyboard, serta `#discard-prompt`. Perbesar keterbacaan input (44px di desktop, 16px di mobile), rapikan jarak label-hint-error, buat footer aksi lebih tenang, dan pertahankan mobile bottom sheet dengan `max-height: 92dvh`, scroll internal, padding `env(safe-area-inset-bottom)`, serta perilaku aman saat keyboard virtual muncul. Bedakan modal konfirmasi destruktif dengan aksen danger yang terukur, bukan blok merah besar. Jangan mengubah ID atau alur fokus.
   - **Uji:** buka semua dialog di light/dark desktop dan mobile; focus trap, Escape, backdrop, tombol simpan/batal, error inline, dan dirty guard tetap lulus; tidak ada dialog yang melebar dari viewport 320.
 
-- [ ] **5.6 Form usability: penghitung karakter & bantuan field**
+- [ ] **5.7 Form usability: penghitung karakter & bantuan field**
   - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/style.css`.
   - **Detail:** tambahkan penghitung karakter live untuk Judul (150), Catatan (1000), dan Bahasa (30) dengan `aria-live` yang tidak mengganggu saat mengetik (mis. update teks biasa). Tampilkan penanda “Opsional” secara konsisten, petunjuk singkat pada field yang membingungkan, dan pastikan pesan error tetap terbaca. Fokus otomatis ke field tidak valid pertama tetap berjalan.
   - **Uji:** `npm run check`; counter berubah saat mengetik, tetap benar saat edit dan reset, tidak menghitung spasi berlebih secara menyesatkan, error validasi tetap muncul, tidak memperlambat input.
 
 ### 5D. Komponen, responsif & QA
-- [ ] **5.7 Popover, toast, banner, chip & state blocks**
+- [ ] **5.8 Popover, toast, banner, chip & state blocks**
   - **File:** `frontend/style.css`, `frontend/index.html`.
   - **Detail:** samakan bahasa visual untuk theme menu, tag popover, menu utilitas, toast, banner offline/update, filter chip, tag suggestion, dan state kosong/loading/error. Kurangi shadow dan border tebal, gunakan surface kertas + hairline, pastikan hierarki tombol di dalamnya jelas, dan jaga target sentuh minimal 44px di perangkat kasar. Empty state memakai heading serif ringan + satu aksi jelas.
   - **Uji:** `npm run check`, popover tetap dapat dibuka/ditutup keyboard, toast terbaca di light/dark, tag popover tidak terpotong di mobile, banner offline/update tetap terlihat dan tidak menutupi konten.
 
-- [ ] **5.8 Aksesibilitas, fokus, motion & poles mobile**
+- [ ] **5.9 Aksesibilitas, fokus, motion & poles mobile**
   - **File:** `frontend/index.html`, `frontend/style.css`, `frontend/js/items.js`.
   - **Detail:** tambahkan skip link ke konten utama, pastikan urutan fokus logis setelah perubahan layout, focus ring konsisten di semua permukaan, dan `prefers-reduced-motion` tetap dihormati. Audit ulang breakpoint 760/600/420/380/340 untuk sidebar, header, aksi kartu, dan modal. Hapus animasi/transisi yang tidak perlu dan pastikan tidak ada horizontal scroll di 320px.
   - **Uji:** navigasi Tab dari awal halaman, skip link, buka/tutup dialog dengan keyboard, cek 320/390/768/1280, zoom teks 200% tidak memotong konten penting, tidak ada error console.
 
-- [ ] **5.9 QA visual menyeluruh & dokumentasi**
+- [ ] **5.10 QA visual menyeluruh & dokumentasi**
   - **File:** `SPEC.md`, `README.md`, `TASK.md`, `AGENTS.md`, `QA-REPORT-V4.md` (baru).
-  - **Detail:** dokumentasikan design system singkat (font, palet, skala, layout sidebar, aturan komponen) di `SPEC.md`; perbarui `README.md` bila perlu; centang Tahap 5 di `TASK.md`; perbarui catatan tahap aktif di `AGENTS.md`. Tulis `QA-REPORT-V4.md` berisi hasil Playwright/manual: light/dark, desktop 1280, tablet 768, mobile 390/320, tipografi termuat offline, semua alur v1–v4 (CRUD, filter, view, sort, paginasi, tag, backup, bookmarklet, shortcut, PWA), 0 error JavaScript, `npm test` dan `npm run check` lulus. Simpan screenshot baru tanpa menimpa laporan QA lama.
+  - **Detail:** dokumentasikan design system singkat (font, palet, skala, layout sidebar, aturan komponen) di `SPEC.md`; perbarui `README.md` bila perlu; centang Tahap 5 di `TASK.md`; perbarui catatan tahap aktif di `AGENTS.md`. Tulis `QA-REPORT-V4.md` berisi hasil Playwright/manual: light/dark, desktop 1280, tablet 768, mobile 390/320, tipografi termuat offline, bottom sheet filter mobile, menu aksi kartu mobile, keyboard virtual, semua alur v1–v4 (CRUD, filter, view, sort, paginasi, tag, backup, bookmarklet, shortcut, PWA), 0 error JavaScript, `npm test` dan `npm run check` lulus. Simpan screenshot baru tanpa menimpa laporan QA lama.
   - **Uji:** seluruh test backend lulus, `frontend npm run check` lulus, live smoke test via Express, verifikasi visual dan fungsional sesuai daftar laporan.
 
-> **Catatan Tahap 5:** modul JS baru `frontend/js/header-menu.js` (task 5.3) wajib dimasukkan ke precache dan versi cache `frontend/sw.js`; font baru (task 5.1) juga wajib ada di precache agar tipografi tetap sama saat offline.
+> **Catatan Tahap 5:** modul JS baru `frontend/js/header-menu.js` (task 5.3) dan `frontend/js/filter-sheet.js` (task 5.5) wajib dimasukkan ke precache dan versi cache `frontend/sw.js`; font baru (task 5.1) juga wajib ada di precache agar tipografi tetap sama saat offline.
