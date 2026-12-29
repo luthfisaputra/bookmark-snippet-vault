@@ -26,6 +26,17 @@ export let filterChips;
 export let resetFiltersButton;
 export let itemsHeading;
 
+export let filterSheetButton;
+export let filterSheetCount;
+export let filterSheet;
+export let filterSheetClose;
+export let filterSheetDone;
+export let filterSheetReset;
+export let sheetTypeFilterInputs;
+export let sheetSortFilter;
+export let sheetTagOptions;
+export let sheetTagEmpty;
+
 export let openAddItemButton;
 export let itemDialog;
 export let itemForm;
@@ -147,6 +158,19 @@ export function initDom() {
   filterChips = document.querySelector('#filter-chips');
   resetFiltersButton = document.querySelector('#reset-filters');
   itemsHeading = document.querySelector('#items-heading');
+
+  filterSheetButton = document.querySelector('#filter-sheet-button');
+  filterSheetCount = document.querySelector('#filter-sheet-count');
+  filterSheet = document.querySelector('#filter-sheet');
+  filterSheetClose = document.querySelector('#filter-sheet-close');
+  filterSheetDone = document.querySelector('#filter-sheet-done');
+  filterSheetReset = document.querySelector('#filter-sheet-reset');
+  sheetTypeFilterInputs = Array.from(
+    document.querySelectorAll('input[name="sheet-type-filter"]'),
+  );
+  sheetSortFilter = document.querySelector('#sheet-sort-filter');
+  sheetTagOptions = document.querySelector('#sheet-tag-options');
+  sheetTagEmpty = document.querySelector('#sheet-tag-empty');
 
   openAddItemButton = document.querySelector('#open-add-item');
   itemDialog = document.querySelector('#item-dialog');

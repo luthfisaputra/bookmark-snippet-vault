@@ -1,5 +1,6 @@
 import { initDom } from './dom.js';
 import { initHeaderMenu } from './header-menu.js';
+import { initFilterSheet } from './filter-sheet.js';
 import { initTheme, initThemeControls } from './theme.js';
 import { initItems } from './items.js';
 import {
@@ -58,6 +59,7 @@ function initApp() {
   });
 
   initFilters({ onRequestTagRefresh: refreshTagMeta });
+  initFilterSheet();
   initTagManager();
 
   initItemForm({

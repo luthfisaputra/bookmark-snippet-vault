@@ -1,10 +1,16 @@
 import {
   activeFilters,
   filterChips,
+  filterSheetButton,
+  filterSheetCount,
   itemsHeading,
   resetFiltersButton,
   searchClear,
   searchInput,
+  sheetSortFilter,
+  sheetTagEmpty,
+  sheetTagOptions,
+  sheetTypeFilterInputs,
   sortFilter,
   tagFilter,
   tagFilterButton,
@@ -53,7 +59,7 @@ export function filterByTagFromCard(tag) {
     applyFiltersNow();
   }
 
-  tagFilterButton.focus();
+  focusTagFilterTrigger();
 }
 
 function hasActiveFilters() {
@@ -61,6 +67,33 @@ function hasActiveFilters() {
   return Boolean(
     search || type || tag || view !== 'active' || sort !== 'newest',
   );
+}
+
+function getSheetActiveFilterCount() {
+  const { type, tag, sort } = state.filters;
+  return [Boolean(type), Boolean(tag), sort !== 'newest'].filter(Boolean)
+    .length;
+}
+
+function focusTagFilterTrigger() {
+  const target =
+    tagFilterButton.getClientRects().length > 0
+      ? tagFilterButton
+      : filterSheetButton;
+  target.focus();
+}
+
+function focusTypeFilterControl() {
+  const visibleInput = typeFilterInputs.find(
+    (input) => input.checked && input.getClientRects().length > 0,
+  );
+  (visibleInput ?? filterSheetButton).focus();
+}
+
+function focusSortFilterControl() {
+  const target =
+    sortFilter.getClientRects().length > 0 ? sortFilter : filterSheetButton;
+  target.focus();
 }
 
 function readFiltersFromUrl() {
@@ -116,6 +149,18 @@ function updateTagFilterButton() {
   );
 }
 
+function updateFilterSheetButton() {
+  const count = getSheetActiveFilterCount();
+
+  filterSheetCount.textContent = String(count);
+  filterSheetCount.hidden = count === 0;
+  filterSheetButton.classList.toggle('is-active', count > 0);
+  filterSheetButton.setAttribute(
+    'aria-label',
+    count > 0 ? `Filter, ${count} filter aktif` : 'Filter',
+  );
+}
+
 function createFilterChip(label, removeLabel, onRemove) {
   const chip = document.createElement('span');
   chip.className = 'filter-chip';
@@ -158,7 +203,7 @@ function renderActiveFilterChips() {
         state.filters.type = '';
         syncTypeFilterControls();
         applyFiltersNow();
-        typeFilterInputs.find((input) => input.checked)?.focus();
+        focusTypeFilterControl();
       }),
     );
   }
@@ -168,7 +213,7 @@ function renderActiveFilterChips() {
       createFilterChip(`Tag: #${tag}`, 'Hapus filter tag', () => {
         state.filters.tag = '';
         applyFiltersNow();
-        tagFilterButton.focus();
+        focusTagFilterTrigger();
       }),
     );
   }
@@ -197,7 +242,7 @@ function renderActiveFilterChips() {
           state.filters.sort = 'newest';
           syncSortFilterControl();
           applyFiltersNow();
-          sortFilter.focus();
+          focusSortFilterControl();
         },
       ),
     );
@@ -207,7 +252,7 @@ function renderActiveFilterChips() {
 }
 
 function syncTypeFilterControls() {
-  typeFilterInputs.forEach((input) => {
+  [...typeFilterInputs, ...sheetTypeFilterInputs].forEach((input) => {
     input.checked = input.value === state.filters.type;
   });
 }
@@ -220,6 +265,7 @@ function syncViewFilterControls() {
 
 function syncSortFilterControl() {
   sortFilter.value = state.filters.sort;
+  sheetSortFilter.value = state.filters.sort;
 }
 
 export function syncViewHeading() {
@@ -233,6 +279,8 @@ export function syncViewHeading() {
 function updateFilterUi() {
   updateSearchClearButton();
   updateTagFilterButton();
+  updateFilterSheetButton();
+  renderSheetTagOptions();
   renderActiveFilterChips();
   syncViewHeading();
 }
@@ -260,6 +308,42 @@ export function setView(view) {
   applyFiltersNow();
 }
 
+// Helper bersama untuk kontrol filter desktop (sidebar) dan bottom sheet mobile.
+export function setTypeFilter(value) {
+  const next = value === 'bookmark' || value === 'snippet' ? value : '';
+
+  if (state.filters.type !== next) {
+    state.filters.type = next;
+    applyFiltersNow();
+  }
+
+  syncTypeFilterControls();
+}
+
+export function setSortFilter(value) {
+  const next = Object.hasOwn(SORT_LABELS, value) ? value : 'newest';
+
+  if (state.filters.sort !== next) {
+    state.filters.sort = next;
+    applyFiltersNow();
+  }
+
+  syncSortFilterControl();
+}
+
+export function setTagFilter(tag) {
+  const next = cleanTag(tag ?? '');
+
+  if (state.filters.tag.toLowerCase() !== next.toLowerCase()) {
+    state.filters.tag = next;
+    applyFiltersNow();
+    return;
+  }
+
+  updateTagFilterButton();
+  renderSheetTagOptions();
+}
+
 export function applyFiltersFromUrl() {
   window.clearTimeout(searchTimer);
   state.filters = readFiltersFromUrl();
@@ -285,11 +369,21 @@ function getTagOptions() {
   return options;
 }
 
-function createTagOptionButton(label, count, pressed, onClick) {
+function createTagOptionButton(
+  label,
+  count,
+  pressed,
+  onClick,
+  tagValue = null,
+) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'tag-option';
   button.setAttribute('aria-pressed', String(pressed));
+
+  if (tagValue !== null) {
+    button.dataset.tag = tagValue;
+  }
 
   if (count !== null) {
     button.setAttribute('aria-label', `${label}, ${count} item`);
@@ -352,11 +446,76 @@ function renderTagOptions() {
   filteredOptions.forEach(({ tag, count }) => {
     const isActive = state.filters.tag.toLowerCase() === tag.toLowerCase();
     tagOptions.append(
-      createTagOptionButton(`#${tag}`, count, isActive, () => {
-        selectTagFilter(tag);
-      }),
+      createTagOptionButton(
+        `#${tag}`,
+        count,
+        isActive,
+        () => {
+          selectTagFilter(tag);
+        },
+        tag,
+      ),
     );
   });
+}
+
+function renderSheetTagOptions() {
+  const activeElement = document.activeElement;
+  const focusedTag =
+    activeElement instanceof HTMLElement && sheetTagOptions.contains(activeElement)
+      ? (activeElement.dataset.tag ?? null)
+      : null;
+
+  const options = getTagOptions();
+  sheetTagOptions.replaceChildren();
+
+  if (options.length === 0) {
+    sheetTagEmpty.textContent =
+      state.tagMetaStatus === 'error'
+        ? 'Daftar tag belum bisa dimuat.'
+        : state.tagMetaStatus === 'loading'
+          ? 'Memuat tag…'
+          : 'Belum ada tag tersimpan.';
+    sheetTagEmpty.hidden = false;
+    sheetTagOptions.hidden = true;
+    return;
+  }
+
+  sheetTagEmpty.hidden = true;
+  sheetTagOptions.hidden = false;
+  sheetTagOptions.append(
+    createTagOptionButton(
+      'Semua tag',
+      null,
+      !state.filters.tag,
+      () => {
+        setTagFilter('');
+      },
+      '',
+    ),
+  );
+
+  options.forEach(({ tag, count }) => {
+    const isActive = state.filters.tag.toLowerCase() === tag.toLowerCase();
+    sheetTagOptions.append(
+      createTagOptionButton(
+        `#${tag}`,
+        count,
+        isActive,
+        () => {
+          setTagFilter(tag);
+        },
+        tag,
+      ),
+    );
+  });
+
+  if (focusedTag !== null) {
+    const nextFocus = Array.from(
+      sheetTagOptions.querySelectorAll('[data-tag]'),
+    ).find((button) => button.dataset.tag === focusedTag);
+    nextFocus?.focus();
+  }
 }
 
 export function openTagPopover() {
@@ -389,9 +548,8 @@ export function closeTagPopover({ restoreFocus = false } = {}) {
 }
 
 function selectTagFilter(tag) {
-  state.filters.tag = tag;
+  setTagFilter(tag);
   closeTagPopover({ restoreFocus: true });
-  applyFiltersNow();
 }
 
 export function resetFilters({ focusSearch = false } = {}) {
@@ -408,6 +566,7 @@ export function refreshTagPopoverOptions() {
   if (!tagPopover.hidden) {
     renderTagOptions();
   }
+  renderSheetTagOptions();
 }
 
 export function applyTagChangeToActiveFilter(oldTag, newTag) {
@@ -452,8 +611,15 @@ export function initFilters({ onRequestTagRefresh: handler } = {}) {
     input.addEventListener('change', () => {
       if (!input.checked) return;
 
-      state.filters.type = input.value;
-      applyFiltersNow();
+      setTypeFilter(input.value);
+    });
+  });
+
+  sheetTypeFilterInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+
+      setTypeFilter(input.value);
     });
   });
 
@@ -467,10 +633,11 @@ export function initFilters({ onRequestTagRefresh: handler } = {}) {
   });
 
   sortFilter.addEventListener('change', () => {
-    state.filters.sort = Object.hasOwn(SORT_LABELS, sortFilter.value)
-      ? sortFilter.value
-      : 'newest';
-    applyFiltersNow();
+    setSortFilter(sortFilter.value);
+  });
+
+  sheetSortFilter.addEventListener('change', () => {
+    setSortFilter(sheetSortFilter.value);
   });
 
   tagFilterButton.addEventListener('click', () => {

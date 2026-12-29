@@ -39,12 +39,68 @@ let itemsAbortController = null;
 let currentItems = [];
 let currentTotal = 0;
 let loadMoreInFlight = false;
+let cardMenuCounter = 0;
+let activeCardMenu = null;
+
+function closeCardMenu({ restoreFocus = false } = {}) {
+  if (!activeCardMenu) return;
+
+  const { menu, button } = activeCardMenu;
+  activeCardMenu = null;
+  menu.hidden = true;
+  button.setAttribute('aria-expanded', 'false');
+
+  if (restoreFocus && button.isConnected) {
+    button.focus();
+  }
+}
+
+function openCardMenu(button, menu) {
+  if (activeCardMenu && activeCardMenu.menu !== menu) {
+    closeCardMenu();
+  }
+
+  menu.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  activeCardMenu = { menu, button };
+
+  const firstItem = menu.querySelector('[role="menuitem"]');
+  if (firstItem instanceof HTMLElement) {
+    firstItem.focus();
+  }
+}
 
 export function initItems(handlers = {}) {
   callbacks = { ...callbacks, ...handlers };
 
   loadMore.addEventListener('click', () => {
     fetchItems({ append: true });
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!activeCardMenu) return;
+    if (!(event.target instanceof Node)) return;
+    if (activeCardMenu.menu.contains(event.target)) return;
+    if (activeCardMenu.button.contains(event.target)) return;
+
+    const target =
+      event.target instanceof Element
+        ? event.target
+        : event.target.parentElement;
+    const isInteractive = Boolean(
+      target?.closest(
+        'button, a[href], input, select, textarea, label, summary, [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+
+    closeCardMenu({ restoreFocus: !isInteractive });
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && activeCardMenu) {
+      event.preventDefault();
+      closeCardMenu({ restoreFocus: true });
+    }
   });
 }
 
@@ -201,6 +257,119 @@ async function handleRestoreItem(item, card) {
 
 // Item cards
 let codeBlockCounter = 0;
+
+function createCardMenuItem({ label, icon, action, danger = false, onSelect }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `item-card-menu-item${danger ? ' is-danger' : ''}`;
+  button.setAttribute('role', 'menuitem');
+
+  if (action) {
+    button.dataset.cardAction = action;
+  }
+
+  button.append(createIcon(icon), label);
+  button.addEventListener('click', () => {
+    closeCardMenu({ restoreFocus: true });
+    onSelect();
+  });
+
+  return button;
+}
+
+function createCardMenu(item, card, isTrashView) {
+  const menu = document.createElement('div');
+  menu.className = 'item-card-menu';
+  menu.id = `item-card-menu-${++cardMenuCounter}`;
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'Aksi item');
+  menu.hidden = true;
+
+  if (isTrashView) {
+    menu.append(
+      createCardMenuItem({
+        label: 'Pulihkan',
+        icon: 'refresh',
+        action: 'restore',
+        onSelect: () => {
+          handleRestoreItem(item, card);
+        },
+      }),
+      createCardMenuItem({
+        label: 'Hapus permanen',
+        icon: 'trash',
+        action: 'delete-permanent',
+        danger: true,
+        onSelect: () => {
+          callbacks.onDeleteItem?.(item, { permanent: true });
+        },
+      }),
+    );
+  } else {
+    menu.append(
+      createCardMenuItem({
+        label: 'Edit',
+        icon: 'edit',
+        action: 'edit',
+        onSelect: () => {
+          callbacks.onEditItem?.(item);
+        },
+      }),
+      createCardMenuItem({
+        label: 'Hapus',
+        icon: 'trash',
+        action: 'delete',
+        danger: true,
+        onSelect: () => {
+          callbacks.onDeleteItem?.(item);
+        },
+      }),
+    );
+  }
+
+  const menuButton = document.createElement('button');
+  menuButton.type = 'button';
+  menuButton.className = 'icon-btn item-quick-action item-menu-button';
+  menuButton.dataset.cardAction = 'menu';
+  menuButton.setAttribute('aria-haspopup', 'menu');
+  menuButton.setAttribute('aria-expanded', 'false');
+  menuButton.setAttribute('aria-controls', menu.id);
+  menuButton.setAttribute('aria-label', 'Aksi lainnya');
+  menuButton.title = 'Aksi lainnya';
+  menuButton.append(createIcon('more'));
+  menuButton.addEventListener('click', () => {
+    if (activeCardMenu?.menu === menu) {
+      closeCardMenu({ restoreFocus: true });
+    } else {
+      openCardMenu(menuButton, menu);
+    }
+  });
+
+  menu.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      closeCardMenu({ restoreFocus: true });
+      return;
+    }
+
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+
+    event.preventDefault();
+    const items = Array.from(
+      menu.querySelectorAll('[role="menuitem"]:not(:disabled)'),
+    );
+    if (items.length === 0) return;
+
+    const currentIndex = items.indexOf(document.activeElement);
+    const delta = event.key === 'ArrowDown' ? 1 : -1;
+    const nextIndex =
+      currentIndex === -1
+        ? 0
+        : (currentIndex + delta + items.length) % items.length;
+    items[nextIndex]?.focus();
+  });
+
+  return { menu, menuButton };
+}
 
 export function createSnippetContent(content, language) {
   const pre = document.createElement('pre');
@@ -377,6 +546,15 @@ export function createItemCard(item) {
   const actions = document.createElement('div');
   actions.className = 'item-actions';
 
+  const primaryGroup = document.createElement('div');
+  primaryGroup.className = 'item-actions-group item-actions-primary';
+
+  const toolGroup = document.createElement('div');
+  toolGroup.className = 'item-actions-group item-actions-tools';
+
+  const secondaryGroup = document.createElement('div');
+  secondaryGroup.className = 'item-actions-group item-actions-secondary';
+
   const view = state.filters.view;
   const isTrashView = view === 'trash';
   const isArchivedView = view === 'archived';
@@ -384,23 +562,23 @@ export function createItemCard(item) {
   if (isTrashView) {
     const restoreButton = document.createElement('button');
     restoreButton.type = 'button';
-    restoreButton.className = 'btn btn-secondary btn-sm';
+    restoreButton.className = 'btn btn-primary btn-sm';
     restoreButton.dataset.cardAction = 'restore';
     restoreButton.append(createIcon('refresh'), 'Pulihkan');
     restoreButton.addEventListener('click', () => {
       handleRestoreItem(item, card);
     });
-    actions.append(restoreButton);
+    primaryGroup.append(restoreButton);
 
     const permanentButton = document.createElement('button');
     permanentButton.type = 'button';
-    permanentButton.className = 'btn btn-danger btn-sm';
+    permanentButton.className = 'btn btn-ghost btn-sm delete-button';
     permanentButton.dataset.cardAction = 'delete-permanent';
     permanentButton.append(createIcon('trash'), 'Hapus permanen');
     permanentButton.addEventListener('click', () => {
       callbacks.onDeleteItem?.(item, { permanent: true });
     });
-    actions.append(permanentButton);
+    secondaryGroup.append(permanentButton);
   } else {
     if (item.type === 'snippet') {
       const copyButton = document.createElement('button');
@@ -415,7 +593,7 @@ export function createItemCard(item) {
       copyButton.addEventListener('click', () => {
         copyText(content, copyButton);
       });
-      actions.append(copyButton);
+      primaryGroup.append(copyButton);
     } else if (safeUrl) {
       const openLink = document.createElement('a');
       openLink.href = safeUrl;
@@ -423,7 +601,7 @@ export function createItemCard(item) {
       openLink.target = '_blank';
       openLink.rel = 'noopener noreferrer';
       openLink.append(createIcon('external-link'), 'Buka link');
-      actions.append(openLink);
+      primaryGroup.append(openLink);
     }
 
     const favoriteButton = document.createElement('button');
@@ -435,39 +613,58 @@ export function createItemCard(item) {
     favoriteButton.addEventListener('click', () => {
       handleFavoriteToggle(item, card, favoriteButton);
     });
-    actions.append(favoriteButton);
+    toolGroup.append(favoriteButton);
 
     const archiveButton = document.createElement('button');
     archiveButton.type = 'button';
-    archiveButton.className = 'btn btn-secondary btn-sm archive-button';
+    archiveButton.className = 'icon-btn item-quick-action archive-button';
     archiveButton.dataset.cardAction = 'archive';
-    archiveButton.append(
-      createIcon('archive'),
-      isArchivedView ? 'Kembalikan dari arsip' : 'Arsipkan',
-    );
+    const archiveLabel = isArchivedView
+      ? 'Kembalikan dari arsip'
+      : 'Arsipkan';
+    archiveButton.setAttribute('aria-label', archiveLabel);
+    archiveButton.title = archiveLabel;
+    archiveButton.append(createIcon('archive'));
     archiveButton.addEventListener('click', () => {
       handleArchiveToggle(item, card, isArchivedView);
     });
-    actions.append(archiveButton);
+    toolGroup.append(archiveButton);
 
     const editButton = document.createElement('button');
     editButton.type = 'button';
-    editButton.className = 'btn btn-secondary btn-sm';
+    editButton.className = 'btn btn-ghost btn-sm';
+    editButton.dataset.cardAction = 'edit';
     editButton.append(createIcon('edit'), 'Edit');
     editButton.addEventListener('click', () => {
       callbacks.onEditItem?.(item);
     });
-    actions.append(editButton);
+    secondaryGroup.append(editButton);
 
     const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'btn btn-ghost btn-sm delete-button';
+    deleteButton.dataset.cardAction = 'delete';
     deleteButton.append(createIcon('trash'), 'Hapus');
     deleteButton.addEventListener('click', () => {
       callbacks.onDeleteItem?.(item);
     });
-    actions.append(deleteButton);
+    secondaryGroup.append(deleteButton);
   }
+
+  const { menu: cardMenu, menuButton } = createCardMenu(
+    item,
+    card,
+    isTrashView,
+  );
+  toolGroup.append(menuButton);
+
+  [primaryGroup, toolGroup, secondaryGroup].forEach((group) => {
+    if (group.childElementCount > 0) {
+      actions.append(group);
+    }
+  });
+
+  actions.append(cardMenu);
 
   footer.append(actions);
   card.append(footer);
@@ -691,6 +888,7 @@ function updateItemsCountStatus() {
 }
 
 export function renderItems(items, total = items.length) {
+  closeCardMenu();
   itemsList.replaceChildren();
   currentItems = items;
   currentTotal = total;
@@ -726,6 +924,7 @@ export async function fetchItems({ append = false } = {}) {
     setLoadMoreLoading();
     itemsList.setAttribute('aria-busy', 'true');
   } else {
+    closeCardMenu();
     setItemsStatus('Memuat item…');
     renderLoadingState();
     itemsList.setAttribute('aria-busy', 'true');

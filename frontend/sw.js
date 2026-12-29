@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = `vault-shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -20,6 +20,7 @@ const PRECACHE_URLS = [
   '/js/delete-dialog.js',
   '/js/dialogs.js',
   '/js/dom.js',
+  '/js/filter-sheet.js',
   '/js/filters.js',
   '/js/header-menu.js',
   '/js/highlight.js',

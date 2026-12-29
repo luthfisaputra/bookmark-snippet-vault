@@ -84,6 +84,9 @@
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </symbol>
+      <symbol id="icon-filter" viewBox="0 0 24 24">
+        <path d="M3 5h18l-7 8v6l-4 1.5V13L3 5Z" />
+      </symbol>
       <symbol id="icon-tag" viewBox="0 0 24 24">
         <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z" />
         <circle cx="7.5" cy="7.5" r="1.25" />
@@ -489,6 +492,22 @@
             </label>
           </div>
         </fieldset>
+
+        <div class="filter-sheet-trigger-wrap">
+          <button
+            type="button"
+            class="btn btn-secondary filter-sheet-button"
+            id="filter-sheet-button"
+            aria-haspopup="dialog"
+            aria-controls="filter-sheet"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-filter" /></svg>
+            <span>Filter</span>
+            <span class="filter-sheet-count" id="filter-sheet-count" hidden
+              >0</span
+            >
+          </button>
+        </div>
 
         <fieldset class="filter-group type-filter" id="type-filter">
           <legend class="filter-group-label">Tipe</legend>
@@ -1200,6 +1219,81 @@
             Selesai
           </button>
         </div>
+      </footer>
+    </dialog>
+
+    <dialog
+      id="filter-sheet"
+      class="filter-sheet"
+      aria-labelledby="filter-sheet-title"
+    >
+      <header class="filter-sheet-header">
+        <div class="filter-sheet-heading">
+          <h2 id="filter-sheet-title">Filter</h2>
+          <p class="filter-sheet-subtitle">
+            Saring tipe, tag, dan urutan daftar.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn icon-btn-sm"
+          id="filter-sheet-close"
+          aria-label="Tutup filter"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+        </button>
+      </header>
+
+      <div class="filter-sheet-body">
+        <fieldset class="filter-group">
+          <legend class="filter-group-label">Tipe</legend>
+          <div class="segmented segmented--filter segmented--sheet-type">
+            <label class="segment">
+              <input type="radio" name="sheet-type-filter" value="" checked />
+              <span class="segment-label">Semua</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="sheet-type-filter" value="bookmark" />
+              <span class="segment-label">Bookmark</span>
+            </label>
+            <label class="segment">
+              <input type="radio" name="sheet-type-filter" value="snippet" />
+              <span class="segment-label">Snippet</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="filter-group">
+          <p class="filter-group-label" id="sheet-tag-filter-label">Tag</p>
+          <div
+            class="tag-options sheet-tag-options"
+            id="sheet-tag-options"
+            role="group"
+            aria-labelledby="sheet-tag-filter-label"
+          ></div>
+          <p class="sheet-tag-empty" id="sheet-tag-empty" hidden></p>
+        </div>
+
+        <div class="filter-group sort-field">
+          <label class="filter-group-label" for="sheet-sort-filter"
+            >Urutkan</label
+          >
+          <select id="sheet-sort-filter" name="sheet-sort">
+            <option value="newest">Terbaru</option>
+            <option value="oldest">Terlama</option>
+            <option value="title">Judul A–Z</option>
+            <option value="updated">Terakhir diperbarui</option>
+          </select>
+        </div>
+      </div>
+
+      <footer class="filter-sheet-footer">
+        <button type="button" class="btn btn-secondary" id="filter-sheet-reset">
+          Reset
+        </button>
+        <button type="button" class="btn btn-primary" id="filter-sheet-done">
+          Selesai
+        </button>
       </footer>
     </dialog>
 
