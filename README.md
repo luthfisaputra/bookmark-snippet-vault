@@ -4,7 +4,7 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 ## Daftar isi
 
-- [Tangkapan layar](#tangkapan-layar)
+- [Demo](#demo)
 - [Fitur](#fitur)
 - [Teknologi](#teknologi)
 - [Menjalankan secara lokal](#menjalankan-secara-lokal)
@@ -17,9 +17,11 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 - [Menjalankan test](#menjalankan-test)
 - [Catatan keamanan](#catatan-keamanan)
 
-## Tangkapan layar
+## Demo
 
-![Tampilan utama Bookmark & Snippet Vault dengan sidebar filter dan daftar item](screenshots/qa-v4/01-desktop-1280-light.png)
+![Demo penggunaan Bookmark & Snippet Vault: pencarian penuh, tambah snippet, salin kode, favorit, dan tema gelap](screenshots/demo/demo.gif)
+
+[Lihat video kualitas penuh (MP4, 29 detik)](screenshots/demo/demo.mp4)
 
 ## Fitur
 
