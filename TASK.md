@@ -315,3 +315,69 @@
   - **Uji:** seluruh test backend lulus, `cd frontend && npm run check` lulus, live smoke test via Express, dan verifikasi manual/Playwright sesuai daftar di laporan.
 
 > **Catatan penting:** setiap kali ada modul JS baru setelah **4.3** (`bookmarklet.js` dan `shortcuts.js`), daftar precache dan versi cache di `frontend/sw.js` **wajib ikut diperbarui** agar mode offline tidak kehilangan modul baru.
+
+## Tahap 5: UI/UX V2 — Arsip Editorial
+
+> **Konteks & aturan kerja:**
+> - Tidak ada perubahan API, database, atau dependency baru. Fokus di frontend; backend hanya test static untuk font.
+> - Semua ID elemen yang dipakai JavaScript dipertahankan atau dipetakan ulang di `dom.js`; perilaku v1–v4 tidak boleh berubah.
+> - `style.css` tetap satu file; font disimpan lokal; tetap Vanilla JS ES module.
+> - Semua task wajib lolos `cd frontend && npm run check`, dicek di tema terang/gelap dan mobile 390/320, tanpa error console.
+> - Kerjakan 1 task per sesi, lalu tunggu konfirmasi.
+> - **Keputusan yang sudah disepakati:**
+>   - Arah visual: **Arsip Editorial** — kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat.
+>   - Tipografi: **Instrument Sans** untuk UI/body, **Instrument Serif** untuk brand & heading, **JetBrains Mono** untuk URL/kode.
+>   - Font di-self-host sebagai WOFF2 di `frontend/fonts/`, tanpa request ke Google Fonts, dan ikut di-precache service worker.
+>   - Layout desktop: **sidebar filter + area daftar**; mobile: satu kolom dengan pencarian di atas, tab tampilan, lalu filter ringkas.
+> - **Urutan:** 5.1 → 5.2 → 5.3 → 5.4 → 5.5 → 5.6 → 5.7 → 5.8 → 5.9.
+
+### 5A. Fondasi visual
+- [ ] **5.1 Tipografi self-host & skala teks**
+  - **File:** `frontend/fonts/instrument-sans-variable.woff2`, `frontend/fonts/instrument-serif-regular.woff2`, `frontend/fonts/instrument-serif-italic.woff2`, `frontend/fonts/jetbrains-mono-variable.woff2`, `frontend/fonts/OFL.txt` (semua baru), `frontend/index.html`, `frontend/style.css`, `frontend/sw.js`, `backend/test/static-pwa.test.js`.
+  - **Detail:** tambahkan `@font-face` dengan subset latin dan `font-display: swap`, fallback stack yang aman, preload hanya font kritis (Instrument Sans dan Instrument Serif regular). Terapkan skala: base 15px/1.6, teks sekunder 14px, meta 12.5–13px, label form 13px, judul item 18px/1.35 sans 600, heading section 26–28px serif, kode 13.5px/1.65 JetBrains Mono. Gunakan `tabular-nums` untuk tanggal/jumlah dan batasi bobot 400/500/600. Masukkan keempat font ke precache `sw.js` dan naikkan versi cache. Test static memastikan semua font 200 dan bertipe `font/woff2`.
+  - **Uji:** `cd backend && npm test`, `cd frontend && npm run check`, cek `document.fonts` memuat ketiga keluarga, tidak ada request eksternal, offline tetap memakai font yang sama.
+
+- [ ] **5.2 Palet editorial & token komponen**
+  - **File:** `frontend/style.css`, `frontend/index.html`, `frontend/js/theme.js`, `frontend/manifest.webmanifest`.
+  - **Detail:** ganti token warna menjadi palet kertas hangat: light `#f4efe6` canvas, `#fbf8f2` surface, tinta `#201d18`, muted `#625b50`, border `#ded5c6`, aksen biru tinta `#234e70`; dark memakai charcoal hangat `#151412` / `#1d1b18` dengan teks `#ede7db` dan aksen `#9cbfd8`. Sesuaikan warna danger/success/warning dan token syntax highlight agar menyatu. Kurangi shadow menjadi nyaris rata, definisikan radius kecil (4/8/12), skala spacing, focus ring, dan alias token lama bila perlu. Samakan `theme-color` di inline script, `theme.js`, dan manifest dengan warna baru.
+  - **Uji:** `npm run check`, cek kontras teks utama/muted/tombol di light dan dark, tidak ada flash warna lama saat reload, warna browser chrome mobile mengikuti tema.
+
+### 5B. Struktur & navigasi
+- [ ] **5.3 Shell aplikasi: header ringkas, menu utilitas, sidebar filter**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/header-menu.js` (baru), `frontend/js/main.js`, `frontend/js/filters.js`, `frontend/sw.js`, `frontend/style.css`.
+  - **Detail:** header hanya berisi brand, pemilih tema, tombol primer **Tambah item**, dan tombol **Lainnya** yang membuka menu utilitas berisi Pasang aplikasi (tetap `hidden` sampai event install), Bookmarklet, Ekspor, Impor, dan Pintasan keyboard — semua ID lama dipertahankan. Menu mendukung `aria-expanded`, tutup dengan Escape/klik luar, dan mengembalikan fokus. Di desktop, ubah layout menjadi grid sidebar kiri (Tampilan, Tipe, Tag, Urutkan) + area utama (pencarian, filter aktif, daftar); sidebar sticky di bawah header. Pindahkan pencarian ke area utama di atas grid. Di mobile, sidebar runtuh menjadi tab tampilan + baris filter ringkas; header memakai target 44px dan label Tambah disembunyikan di layar sangat sempit dengan `aria-label` tetap ada. Perbarui heading daftar sesuai view aktif melalui `filters.js` (`syncViewHeading()`), tanpa mengubah state/filter. Tambahkan `/js/header-menu.js` ke precache `sw.js`.
+  - **Uji:** semua filter, deep link, reset, paginasi, tag popover, shortcut angka, tombol install/backup/bookmarklet tetap berfungsi; menu bisa ditutup keyboard/klik luar; 320/390 tanpa overflow; sidebar tidak menutupi konten saat di-scroll.
+
+### 5C. Konten utama
+- [ ] **5.4 Daftar item editorial**
+  - **File:** `frontend/js/items.js`, `frontend/style.css`.
+  - **Detail:** ubah kartu item menjadi baris editorial: tanpa radius/shadow, pemisah garis tipis atas-bawah, hover berupa perubahan latar sangat halus, padding lebih lega. Badge `BOOKMARK`/`SNIPPET` uppercase diganti meta tenang (ikon + label kecil), platform/bahasa menjadi teks inline, tanggal memakai `tabular-nums`. Judul item lebih dominan. URL menjadi tautan monospace tanpa kotak; catatan memakai aturan kiri tipis; blok kode memakai permukaan kontras dengan token baru; preview video tetap 16:9 maks. 440px dengan border tipis. Tag menjadi tautan `#tag` tanpa pill. Kelompokkan aksi: aksi utama (Buka link/Copy) menonjol, favorit/arsip sebagai ikon berlabel aksesibel, Edit dan Hapus lebih tenang; di mobile susun agar Hapus tidak terlempar sendirian. Perbarui skeleton, empty state, dan error state mengikuti bahasa visual yang sama.
+  - **Uji:** `npm run check`, semua aksi kartu (copy, buka link, favorit, arsip, restore, hapus permanen, edit) tetap bekerja, catatan multi-baris aman, preview tetap 16:9, tidak ada overflow di 320/390, state kosong tiap view tetap jelas.
+
+- [ ] **5.5 Modal & dialog: bahasa visual editorial**
+  - **File:** `frontend/index.html`, `frontend/style.css`.
+  - **Detail:** terapkan permukaan kertas, garis tipis, heading serif, dan spacing baru pada modal tambah/edit, dialog hapus, kelola tag, impor, bookmarklet, pintasan keyboard, serta `#discard-prompt`. Perbesar keterbacaan input (44px di desktop, 16px di mobile), rapikan jarak label-hint-error, buat footer aksi lebih tenang, dan pertahankan mobile bottom sheet. Bedakan modal konfirmasi destruktif dengan aksen danger yang terukur, bukan blok merah besar. Jangan mengubah ID atau alur fokus.
+  - **Uji:** buka semua dialog di light/dark desktop dan mobile; focus trap, Escape, backdrop, tombol simpan/batal, error inline, dan dirty guard tetap lulus; tidak ada dialog yang melebar dari viewport 320.
+
+- [ ] **5.6 Form usability: penghitung karakter & bantuan field**
+  - **File:** `frontend/index.html`, `frontend/js/dom.js`, `frontend/js/item-form.js`, `frontend/style.css`.
+  - **Detail:** tambahkan penghitung karakter live untuk Judul (150), Catatan (1000), dan Bahasa (30) dengan `aria-live` yang tidak mengganggu saat mengetik (mis. update teks biasa). Tampilkan penanda “Opsional” secara konsisten, petunjuk singkat pada field yang membingungkan, dan pastikan pesan error tetap terbaca. Fokus otomatis ke field tidak valid pertama tetap berjalan.
+  - **Uji:** `npm run check`; counter berubah saat mengetik, tetap benar saat edit dan reset, tidak menghitung spasi berlebih secara menyesatkan, error validasi tetap muncul, tidak memperlambat input.
+
+### 5D. Komponen, responsif & QA
+- [ ] **5.7 Popover, toast, banner, chip & state blocks**
+  - **File:** `frontend/style.css`, `frontend/index.html`.
+  - **Detail:** samakan bahasa visual untuk theme menu, tag popover, menu utilitas, toast, banner offline/update, filter chip, tag suggestion, dan state kosong/loading/error. Kurangi shadow dan border tebal, gunakan surface kertas + hairline, pastikan hierarki tombol di dalamnya jelas, dan jaga target sentuh minimal 44px di perangkat kasar. Empty state memakai heading serif ringan + satu aksi jelas.
+  - **Uji:** `npm run check`, popover tetap dapat dibuka/ditutup keyboard, toast terbaca di light/dark, tag popover tidak terpotong di mobile, banner offline/update tetap terlihat dan tidak menutupi konten.
+
+- [ ] **5.8 Aksesibilitas, fokus, motion & poles mobile**
+  - **File:** `frontend/index.html`, `frontend/style.css`, `frontend/js/items.js`.
+  - **Detail:** tambahkan skip link ke konten utama, pastikan urutan fokus logis setelah perubahan layout, focus ring konsisten di semua permukaan, dan `prefers-reduced-motion` tetap dihormati. Audit ulang breakpoint 760/600/420/380/340 untuk sidebar, header, aksi kartu, dan modal. Hapus animasi/transisi yang tidak perlu dan pastikan tidak ada horizontal scroll di 320px.
+  - **Uji:** navigasi Tab dari awal halaman, skip link, buka/tutup dialog dengan keyboard, cek 320/390/768/1280, zoom teks 200% tidak memotong konten penting, tidak ada error console.
+
+- [ ] **5.9 QA visual menyeluruh & dokumentasi**
+  - **File:** `SPEC.md`, `README.md`, `TASK.md`, `AGENTS.md`, `QA-REPORT-V4.md` (baru).
+  - **Detail:** dokumentasikan design system singkat (font, palet, skala, layout sidebar, aturan komponen) di `SPEC.md`; perbarui `README.md` bila perlu; centang Tahap 5 di `TASK.md`; perbarui catatan tahap aktif di `AGENTS.md`. Tulis `QA-REPORT-V4.md` berisi hasil Playwright/manual: light/dark, desktop 1280, tablet 768, mobile 390/320, tipografi termuat offline, semua alur v1–v4 (CRUD, filter, view, sort, paginasi, tag, backup, bookmarklet, shortcut, PWA), 0 error JavaScript, `npm test` dan `npm run check` lulus. Simpan screenshot baru tanpa menimpa laporan QA lama.
+  - **Uji:** seluruh test backend lulus, `frontend npm run check` lulus, live smoke test via Express, verifikasi visual dan fungsional sesuai daftar laporan.
+
+> **Catatan Tahap 5:** modul JS baru `frontend/js/header-menu.js` (task 5.3) wajib dimasukkan ke precache dan versi cache `frontend/sw.js`; font baru (task 5.1) juga wajib ada di precache agar tipografi tetap sama saat offline.
