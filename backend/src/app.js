@@ -34,14 +34,19 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Not found.' });
 });
 
+const frontendDir = path.resolve(__dirname, '../../frontend');
+const serviceWorkerPath = path.join(frontendDir, 'sw.js');
+
 app.use(
-  express.static(path.resolve(__dirname, '../../frontend'), {
+  express.static(frontendDir, {
     setHeaders(res, filePath) {
       if (filePath.endsWith('.webmanifest')) {
         res.setHeader(
           'Content-Type',
           'application/manifest+json; charset=utf-8',
         );
+      } else if (filePath === serviceWorkerPath) {
+        res.setHeader('Cache-Control', 'no-cache');
       }
     },
   }),
