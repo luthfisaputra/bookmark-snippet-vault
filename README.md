@@ -4,51 +4,60 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 ## Screenshot
 
-<img width="1918" height="943" alt="image" src="https://github.com/user-attachments/assets/9f5edb0a-f0c2-450f-adf1-2751fddb6f91" />
+<img width="1918" height="943" alt="Tampilan utama Bookmark & Snippet Vault dengan sidebar filter dan daftar item" src="https://github.com/user-attachments/assets/9f5edb0a-f0c2-450f-adf1-2751fddb6f91" />
 
 ## Fitur
 
-### Fitur Tahap 5 (UI/UX V2 — Arsip Editorial)
+### Menyimpan & mengelola item
 
+- Simpan bookmark dan snippet dengan tag, favorit, dan status arsip.
+- Tampilan daftar **Aktif / Favorit / Arsip / Sampah** (sidebar vertikal di desktop, bottom nav di mobile) dengan state kosong berbeda per tampilan dan sinkronisasi URL (`?view=`).
+- Aksi cepat tandai/hapus favorit dan arsipkan/kembalikan item langsung dari kartu (`PATCH /api/items/:id`) dengan toast dan status tombol yang jelas.
+- **Sampah & hapus permanen:** hapus biasa memindahkan item ke Sampah (soft delete); item di Sampah dapat **Pulihkan** atau **Hapus permanen** dengan dialog konfirmasi khusus.
+- **Catatan bookmark & bahasa snippet:** catatan multi-baris khusus bookmark (maks. 1000 karakter) dan bahasa snippet (maks. 30 karakter) yang tampil sebagai badge.
+- **Manajemen tag:** dialog **Kelola tag** untuk ganti nama, merge ke tag yang sudah ada, dan melepas tag dari semua item dengan konfirmasi inline.
+- **Sortir & paginasi:** Terbaru, Terlama, Judul A–Z, Terakhir diperbarui; halaman awal 20 item dengan tombol **Muat lebih banyak** dan status "Menampilkan X dari Y item".
+- **Backup JSON:** unduh seluruh data ke `vault-backup-YYYYMMDD.json`, lalu impor kembali dengan mode **Gabungkan** (`merge`) atau **Ganti semua** (`replace`).
+
+### Mencari & menyaring
+
+- **Pencarian penuh:** PostgreSQL full-text search (kolom `search_vector` + trigger + index GIN) untuk pencarian multi-kata dan frasa, tetap didukung fallback substring `ILIKE` untuk perilaku lama. Detail sintaks ada di bagian [Pencarian penuh](#pencarian-penuh).
+- Filter tipe dan tag melalui toolbar yang tersinkron ke URL (`?q=`), digabung dengan filter tampilan, sortir, dan paginasi.
+
+### Membaca & menyalin
+
+- Tombol *Copy* sekali klik untuk snippet dan tombol buka link untuk bookmark.
+- **Syntax highlight snippet:** highlighter ringan tanpa dependency untuk JavaScript, TypeScript, JSON, HTML, CSS, SQL, Python, Bash, dan fallback teks polos; tombol Copy tetap menyalin kode mentah.
+- **Preview bookmark:** chip platform sumber, thumbnail video rasio 16:9 (YouTube/Vimeo/Dailymotion), dan fallback panel platform.
+- Judul bookmark terisi otomatis dari metadata link tanpa menimpa ketikan manual; mode edit menyediakan aksi **Ambil judul**.
+
+### Tampilan, tema & aksesibilitas
+
+- **Desain Arsip Editorial:** kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat.
 - **Tipografi self-host:** **Instrument Sans** (UI/body), **Instrument Serif** (brand & heading), dan **JetBrains Mono** (URL/kode) disimpan lokal sebagai WOFF2 di `frontend/fonts/`, tanpa request ke Google Fonts, dan tetap sama saat offline.
-- **Palet editorial:** kanvas kertas hangat `#f4efe6`, permukaan `#fbf8f2`, tinta gelap `#201d18`, aksen biru tinta `#234e70`; mode gelap memakai charcoal hangat `#151412` / `#1d1b18` dengan teks `#ede7db` dan aksen `#9cbfd8`. Tersedia 3 pilihan tema (Ikuti sistem / Terang / Gelap) tanpa flash saat dimuat.
-- **Layout responsif:** desktop & tablet memakai sidebar filter di kiri (navigasi vertikal Aktif/Favorit/Arsip/Sampah + Tipe/Tag/Urutkan) dan area daftar di kanan. Mobile ≤600px memakai **bottom nav 5 slot** (Aktif · Favorit · **Tambah** di tengah · Arsip · Sampah), tombol **Filter** yang membuka bottom sheet, serta menu aksi kartu tiga titik (Edit/Hapus/Pulihkan/Hapus permanen).
+- **Palet editorial:** kanvas kertas hangat `#f4efe6`, permukaan `#fbf8f2`, tinta gelap `#201d18`, aksen biru tinta `#234e70`; mode gelap memakai charcoal hangat `#151412` / `#1d1b18` dengan teks `#ede7db` dan aksen `#9cbfd8`.
+- **Tema:** tiga pilihan (Ikuti sistem / Terang / Gelap) tersimpan di `localStorage` tanpa flash saat halaman dimuat.
+- **Layout responsif:** desktop & tablet memakai sidebar filter di kiri (navigasi Aktif/Favorit/Arsip/Sampah + Tipe/Tag/Urutkan) dan area daftar di kanan. Mobile ≤600px memakai **bottom nav 5 slot** (Aktif · Favorit · **Tambah** di tengah · Arsip · Sampah), tombol **Filter** yang membuka bottom sheet, serta menu aksi kartu tiga titik (Edit/Hapus/Pulihkan/Hapus permanen). Tanpa overflow horizontal di lebar 320/390px.
 - **Kartu editorial:** baris datar dengan pemisah halus, meta tenang, URL monospace, tag `#tag`, catatan dengan aturan kiri tipis, blok kode bertoken warna, dan aksi utama yang jelas.
 - **Form & dialog:** penghitung karakter live untuk Judul/Catatan/Bahasa, penanda "Opsional", petunjuk field, dialog bergaya kertas dengan heading serif, input nyaman di mobile (16px, anti-zoom iOS), dan perilaku aman saat keyboard virtual muncul.
+- **Interaksi aman:** modal tambah/edit, dialog hapus kustom, toast terpusat, dirty guard saat form belum disimpan, dan fokus yang aksesibel.
 - **Motion tenang:** token durasi 110/170/240ms, animasi hanya `transform`/`opacity`, micro-interaction tombol Copy/bottom nav/toast, serta dukungan penuh `prefers-reduced-motion`.
 - **Aksesibilitas:** skip link ke konten utama, focus ring konsisten, target sentuh ≥44px, dialog dengan focus trap/Escape/klik backdrop, dan pengembalian fokus ke pemicu.
 
-### Fitur Tahap 4 (V2)
+### PWA & mode offline
 
-- **Pencarian penuh:** PostgreSQL full-text search (kolom `search_vector` + trigger + index GIN) untuk pencarian multi-kata dan frasa, tetap didukung fallback substring `ILIKE` untuk perilaku lama.
-- **PWA installable:** manifest, ikon 192/512/maskable, tombol **Pasang aplikasi** (bila didukung browser), dan service worker yang meng-cache shell aplikasi agar UI tetap terbuka saat offline.
+- **PWA installable:** manifest, ikon 192/512/maskable, tombol **Pasang aplikasi** (bila didukung browser), dan service worker yang meng-cache shell aplikasi agar tampilan tetap terbuka saat offline.
 - **Banner offline & pembaruan:** banner offline muncul saat koneksi putus; versi service worker baru memunculkan banner **Muat ulang** untuk mengaktifkan pembaruan.
+- Panduan pemasangan dan batasan offline ada di bagian [Memasang PWA & mode offline](#memasang-pwa--mode-offline).
+
+### Bookmarklet & pintasan keyboard
+
 - **Bookmarklet simpan cepat:** tautan yang bisa di-drag atau kode untuk disalin; saat diklik dari halaman lain, tab Vault terbuka dengan dialog tambah sudah terisi URL dan judul halaman.
 - **Shortcut keyboard:** `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan pintasan.
 
-> **Catatan penting:** mode offline pada PWA hanya menyimpan shell/tampilan aplikasi. Memuat, mencari, menyimpan, mengubah, atau menghapus data tetap membutuhkan koneksi ke backend; endpoint `/api/*` tidak pernah di-cache dan tidak ada penulisan offline.
+### API v2
 
-### Fitur Tahap 3 (V2)
-
-- **Tampilan daftar:** navigasi **Aktif / Favorit / Arsip / Sampah** (sidebar vertikal di desktop, bottom nav di mobile) dengan state kosong berbeda per tampilan dan sinkronisasi URL (`?view=`).
-- **Aksi cepat:** tandai/hapus favorit dan arsipkan/kembalikan item langsung dari kartu (`PATCH /api/items/:id`) dengan toast dan status tombol yang jelas.
-- **Sampah & hapus permanen:** hapus biasa memindahkan item ke Sampah (soft delete); item di Sampah dapat **Pulihkan** atau **Hapus permanen** dengan dialog konfirmasi khusus.
-- **Sortir & paginasi:** Terbaru, Terlama, Judul A–Z, Terakhir diperbarui; halaman awal 20 item dengan tombol **Muat lebih banyak** dan status "Menampilkan X dari Y item".
-- **Catatan bookmark & bahasa snippet:** catatan multi-baris khusus bookmark (maks. 1000 karakter), bahasa snippet (maks. 30 karakter) tampil sebagai badge.
-- **Syntax highlight snippet:** highlighter ringan tanpa dependency untuk JavaScript, TypeScript, JSON, HTML, CSS, SQL, Python, Bash, dan fallback teks polos; tombol Copy tetap menyalin kode mentah.
-- **Manajemen tag:** dialog **Kelola tag** untuk ganti nama, merge ke tag yang sudah ada, dan melepas tag dari semua item dengan konfirmasi inline.
-- **Export/import backup JSON:** unduh seluruh data ke `vault-backup-YYYYMMDD.json`, lalu impor kembali dengan mode **Gabungkan** (`merge`) atau **Ganti semua** (`replace`).
-
-### Fitur sebelumnya
-
-- Simpan bookmark dan snippet dengan tag, favorit, dan status arsip.
-- Cari berdasarkan judul/isi/tag (termasuk multi-kata/frasa; lihat bagian **Pencarian penuh**), filter tipe/tag, dengan toolbar filter yang tersinkron ke URL.
-- Tombol *Copy* sekali klik untuk snippet dan tombol buka link untuk bookmark.
-- Preview bookmark: chip platform sumber, thumbnail video rasio 16:9 (YouTube/Vimeo/Dailymotion), dan fallback panel platform.
-- Judul bookmark terisi otomatis dari metadata link (tanpa menimpa ketikan manual; mode edit menyediakan aksi **Ambil judul**).
-- Modal tambah/edit, dialog hapus kustom, toast terpusat, dirty guard saat form belum disimpan, dan fokus yang aksesibel.
-- Tema **Ikuti sistem / Terang / Gelap** tersimpan di `localStorage` tanpa flash saat halaman dimuat, responsif di mobile 320/390 tanpa overflow horizontal (sejak Tahap 5 memakai design system **Arsip Editorial**).
-- API v2 mendukung filter favorit/arsip, sortir, paginasi (`X-Total-Count`), manajemen tag, soft delete/trash, restore, hapus permanen, dan backup JSON.
+API mendukung filter favorit/arsip, sortir, paginasi (`X-Total-Count`), manajemen tag, soft delete/trash, restore, hapus permanen, dan backup JSON. Backend melayani API (`/api`) sekaligus file frontend dari satu origin.
 
 Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
 
@@ -80,7 +89,7 @@ Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
      -d postgres
    ```
 
-2. Buat file `backend/.env` dari contoh yang tersedia:
+2. Buat file `backend/.env` dari contoh yang tersedia (masih dari direktori utama):
 
    ```bash
    cp backend/.env.example backend/.env
@@ -99,7 +108,7 @@ Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
 
    `PGHOST`, `PGDATABASE`, dan `PGUSER` wajib diisi. `PORT` (default `3000`) dan `PGPORT` (default `5432`) harus berupa angka bulat 1–65535. Jika konfigurasi tidak valid, server langsung berhenti dengan pesan error yang jelas.
 
-3. Install dependency dan jalankan migrasi database:
+3. Masuk ke folder `backend`, install dependency, lalu jalankan migrasi database:
 
    ```bash
    cd backend
@@ -107,7 +116,7 @@ Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
    npm run migrate:up
    ```
 
-4. Jalankan backend, lalu buka `http://localhost:3000`:
+4. Masih di folder `backend`, jalankan backend lalu buka `http://localhost:3000`:
 
    ```bash
    node src/server.js
@@ -224,14 +233,24 @@ Endpoint impor `POST /api/backup/import` menerima body `{ "mode": "merge" | "rep
 
 ## Menjalankan test
 
+Test backend memakai database terpisah `bookmark_vault_test` (tidak menyentuh database utama):
+
 ```bash
 cd backend
 npm test
 ```
 
-Script test memakai database terpisah `bookmark_vault_test` (tidak menyentuh database utama). Jika database test belum ada, script akan membuatnya lalu menjalankan migrasi secara otomatis; nama database dapat diubah lewat environment variable `TEST_PGDATABASE`. Pastikan user PostgreSQL yang dipakai punya izin membuat database (user `postgres` default memilikinya).
+Jika database test belum ada, script akan membuatnya lalu menjalankan migrasi secara otomatis; nama database dapat diubah lewat environment variable `TEST_PGDATABASE`. Pastikan user PostgreSQL yang dipakai punya izin membuat database (user `postgres` default memilikinya).
 
-Test memakai `node:test` + `supertest` dan mencakup CRUD/validasi, field baru, catatan bookmark, bahasa snippet, `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON, pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`, trigger, index GIN, multi-kata, frasa, substring, karakter khusus, negasi, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, font self-host WOFF2, header service worker), serta validasi dan parser `link-preview` tanpa jaringan. Workflow CI tersedia di `.github/workflows/ci.yml` dengan service PostgreSQL 16.
+Test memakai `node:test` + `supertest` dan mencakup:
+
+- CRUD dan validasi, field baru, catatan bookmark, bahasa snippet, serta `PATCH` parsial.
+- Filter, sortir, paginasi, trash/restore/hapus permanen, endpoint tag, dan export/import backup JSON.
+- Pencarian penuh FTS + fallback `ILIKE`: skema `search_vector`, trigger, index GIN, multi-kata, frasa, substring, karakter khusus, negasi, dan kombinasi filter/paginasi.
+- Aset statis PWA: manifest, ikon, font self-host WOFF2, dan header service worker.
+- Validasi dan parser `link-preview` tanpa jaringan.
+
+Workflow CI tersedia di `.github/workflows/ci.yml` dengan service PostgreSQL 16.
 
 Untuk memeriksa sintaks service worker dan seluruh modul frontend:
 
@@ -242,4 +261,6 @@ npm run check
 
 Laporan QA menyeluruh Tahap 5 tersedia di [`QA-REPORT-V4.md`](QA-REPORT-V4.md) (beserta screenshot di `screenshots/qa-v4/`); laporan Tahap 4 tersedia di [`QA-REPORT-V3.md`](QA-REPORT-V3.md), laporan Tahap 3 di [`QA-REPORT-V2.md`](QA-REPORT-V2.md), dan laporan awal di [`QA-REPORT.md`](QA-REPORT.md).
 
-> Aplikasi ini untuk penggunaan lokal satu pengguna dan tidak memiliki autentikasi. Jangan paparkan ke internet; kredensial di atas hanya untuk development lokal.
+## Catatan keamanan
+
+> **Peringatan:** aplikasi ini untuk penggunaan lokal satu pengguna dan tidak memiliki autentikasi. Jangan paparkan ke internet; kredensial di atas hanya untuk development lokal.
