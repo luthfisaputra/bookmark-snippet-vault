@@ -19,9 +19,9 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 ## Demo
 
-![Demo penggunaan Bookmark & Snippet Vault: pencarian penuh, tambah snippet, salin kode, favorit, dan tema gelap](screenshots/demo/demo.gif)
+![Demo 30 detik Bookmark & Snippet Vault: pencarian penuh, tambah bookmark dengan preview link, snippet dan Copy, favorit, serta tema gelap](screenshots/demo/demo.gif)
 
-[Lihat video kualitas penuh (MP4, 29 detik)](screenshots/demo/demo.mp4)
+[Lihat video kualitas penuh (MP4, 30 detik)](screenshots/demo/demo.mp4)
 
 ## Fitur
 
