@@ -8,7 +8,11 @@
 - **Tambah/Edit Item:** Pilih tipe (`bookmark` atau `snippet`), isi judul, konten (URL atau kode), tags (opsional), catatan bookmark (opsional, maks. 1000 karakter), bahasa snippet (opsional, maks. 30 karakter), favorit, dan arsip.
 - **Lihat & Aksi Cepat:** Daftar satu kolom dengan tombol *Copy* sekali klik (snippet) atau buka link (bookmark), tombol cepat favorit/arsip, dan aksi khusus per tampilan.
 - **Tampilan Daftar:** Segmented **Aktif / Favorit / Arsip / Sampah** dengan state kosong berbeda per tampilan dan sinkronisasi URL `?view=`.
-- **Cari, Filter & Sortir:** Pencarian judul/isi/tag, filter tipe, tag, favorit, arsip, trash; sortir terbaru/terlama/judul A–Z/terakhir diperbarui; sinkronisasi filter ke URL.
+- **Cari, Filter & Sortir:** Pencarian penuh judul/isi/tag (multi-kata & frasa via PostgreSQL FTS, fallback substring `ILIKE`), filter tipe, tag, favorit, arsip, trash; sortir terbaru/terlama/judul A–Z/terakhir diperbarui; sinkronisasi filter ke URL.
+- **PWA:** Manifest installable, tombol **Pasang** (jika didukung browser), service worker yang meng-cache shell aplikasi untuk mode offline, banner status offline, dan banner pembaruan versi. Data `/api/*` selalu network-only dan tidak pernah di-cache.
+- **Bookmarklet:** Dialog berisi tautan yang bisa di-drag atau kode untuk disalin; membuka tab Vault dengan dialog tambah terisi URL dan judul halaman sumber.
+- **Shortcut Keyboard:** Pintasan `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan pintasan.
+- **Batasan Offline:** Shell/UI tetap tampil dari cache saat offline, tetapi memuat, mencari, menyimpan, mengubah, atau menghapus data tetap memerlukan koneksi ke backend.
 - **Paginasi:** Halaman awal 20 item, tombol **Muat lebih banyak**, status jumlah "Menampilkan X dari Y item", reset ke halaman pertama saat filter/view/sort berubah.
 - **Manajemen Tag:** Dialog kelola tag untuk ganti nama, merge tag yang sudah ada, dan melepas tag dari semua item dengan konfirmasi inline.
 - **Sampah (Soft Delete):** Hapus biasa memindahkan item ke sampah; dari tampilan Sampah item dapat dipulihkan atau dihapus permanen lewat dialog konfirmasi.
@@ -26,6 +30,7 @@ Skema dikelola dengan `node-pg-migrate` di `backend/migrations/`:
 - `001_baseline` — membuat tabel `vault_items` secara idempoten (`IF NOT EXISTS`).
 - `002_skema_baru` — menambahkan `updated_at`, `favorite`, `archived`, `deleted_at`, `language`, trigger `updated_at`, dan index.
 - `003_catatan_bookmark` — menambahkan kolom `notes TEXT NULL` untuk catatan bookmark.
+- `004_pencarian_penuh` — menambahkan kolom `search_vector tsvector`, trigger pengisian otomatis, backfill baris lama, dan index GIN untuk pencarian penuh.
 
 Tabel: `vault_items`
 
@@ -43,12 +48,16 @@ Tabel: `vault_items`
 | `deleted_at` | `TIMESTAMPTZ NULL` | Terisi saat item dipindah ke trash (soft delete) |
 | `language` | `VARCHAR(30) NULL` | Bahasa snippet (opsional) |
 | `notes` | `TEXT NULL` | Catatan bookmark (opsional, maks. 1000 karakter) |
+| `search_vector` | `tsvector NULL` | Vektor pencarian penuh gabungan `title`, `content`, dan `tags` (dictionary `simple`) |
 
-**Trigger:** `vault_items_set_updated_at` (`BEFORE UPDATE`) mengisi `updated_at = CURRENT_TIMESTAMP`.
+**Trigger:**
+- `vault_items_set_updated_at` (`BEFORE UPDATE`) mengisi `updated_at = CURRENT_TIMESTAMP`.
+- `vault_items_update_search_vector` (`BEFORE INSERT OR UPDATE OF title, content, tags`) mengisi `search_vector = to_tsvector('simple', title || content || array_to_string(tags, ' '))`. Memakai trigger (bukan generated column) karena `array_to_string(tags)` tidak memenuhi aturan `IMMUTABLE` PostgreSQL. Migrasi `004` juga melakukan backfill untuk baris lama.
 
 **Index:**
 - `idx_vault_items_tags_gin` — GIN pada `tags` untuk pencarian/filter tag.
 - `idx_vault_items_deleted_created` — `(deleted_at, created_at DESC)` untuk daftar aktif/trash.
+- `idx_vault_items_search_vector_gin` — GIN pada `search_vector` untuk pencarian penuh.
 
 ## 4. Endpoint REST API
 
@@ -61,7 +70,8 @@ Semua error dikembalikan dalam JSON `{ "error": "..." }`.
 
 ### Items
 - `GET /api/items` — daftar item (array JSON). Header `X-Total-Count` selalu berisi total baris yang cocok sebelum paginasi.
-  - Query filter: `type=`, `tag=` (case-insensitive), `search=` (judul/isi/tag, `ILIKE`), `favorite=true|false`, `archived=true|false`, `trashed=true|false`.
+  - Query filter: `type=`, `tag=` (case-insensitive), `search=`, `favorite=true|false`, `archived=true|false`, `trashed=true|false`.
+  - Semantik `search=`: setelah `trim`, cocok jika `search_vector @@ websearch_to_tsquery('simple', $n)` **OR** `title`/`content`/`tags` cocok substring `ILIKE '%$n%'` (case-insensitive). FTS mendukung multi-kata lintas kolom, frasa dalam tanda kutip (`"full text search"`), dan operator negasi (`-kata`); fallback `ILIKE` mempertahankan pencarian substring/parsial lama. Query kosong/spasi saja diabaikan. Karakter khusus seperti `"`, `-`, `:`, `'`, dan `()`, serta frasa tidak tertutup, ditangani `websearch_to_tsquery` tanpa error `500`. Pencarian digabung dengan filter view/tipe/tag/sort/paginasi dan tetap memengaruhi `X-Total-Count`.
   - Default: hanya item aktif (`deleted_at IS NULL` dan `archived = false`).
   - `trashed=true` menampilkan item di sampah (filter arsip tidak diterapkan kecuali `archived` dikirim eksplisit).
   - `sort=newest|oldest|title|updated` (default `newest`; `title` case-insensitive).
@@ -149,7 +159,48 @@ Frontend tetap Vanilla JS ES module tanpa bundler, satu file `style.css`, dan se
 - **Manajemen tag:** tombol "Kelola tag" di footer popover tag membuka dialog `#tag-manager-dialog` berisi daftar tag + jumlah item dari `GET /api/tags`. Mendukung rename inline, merge otomatis bila nama baru sudah ada, validasi kosong/koma, error inline/busy/toast, konfirmasi hapus inline (bukan `window.confirm`), sinkronisasi filter tag aktif bila di-rename/dihapus, serta focus trap/Escape/klik backdrop.
 - **Export/Import JSON:** tombol **Ekspor** di header memanggil `GET /api/backup/export` lalu mengunduh `vault-backup-YYYYMMDD.json` via Blob; tombol **Impor** membuka `#import-dialog` dengan file input JSON, mode `merge` (default)/`replace` beserta peringatan replace, validasi file/format dan error inline, busy state, toast jumlah item, refresh daftar + metadata tag, dan fokus heading setelah sukses.
 
-## 6. Konfigurasi Environment
+## 6. Fitur Frontend Tahap 4 (PWA, Bookmarklet, Shortcut, Pencarian Penuh)
+
+Semua fitur baru tetap Vanilla JS ES module tanpa bundler, satu file `style.css`, konsisten di tema terang/gelap, dan responsif di mobile 320/390 tanpa overflow horizontal. Daftar `PRECACHE_URLS` dan `CACHE_VERSION` di `frontend/sw.js` wajib diperbarui setiap kali modul JS baru ditambahkan.
+
+### Pencarian penuh di UI
+- Kolom `#search-input` mengirim `search=` ke `GET /api/items` dengan debounce dan menyinkronkan nilai ke query URL `?q=`.
+- Mendukung multi-kata lintas judul/isi/tag, frasa bertanda kutip, negasi `-`, dan substring/parsial lama. State kosong menampilkan ajakan reset filter; karakter khusus tidak memicu error.
+
+### PWA (manifest, service worker, banner, pemasangan)
+- `frontend/manifest.webmanifest` berisi `name`, `short_name`, `description`, `lang: "id"`, `start_url: "/"`, `scope: "/"`, `display: "standalone"`, `background_color`, `theme_color`, ikon 192/512 (`purpose: "any"`) dan 512 (`purpose: "maskable"`). `index.html` memuat `<link rel="manifest">`, favicon, dan `apple-touch-icon`; Express menyajikan `.webmanifest` sebagai `application/manifest+json`.
+- Service worker `/sw.js` didaftarkan hanya jika browser mendukung dan berada di secure context (`localhost` dianggap secure). `/sw.js` disajikan dengan `Cache-Control: no-cache`.
+- **Cakupan cache offline:** precache eksplisit shell `/`, `/index.html`, `/style.css`, `/manifest.webmanifest`, seluruh ikon, dan semua modul `js/*.js` (termasuk `pwa.js`, `bookmarklet.js`, `shortcuts.js`). Navigasi memakai strategi network-first dengan fallback `/index.html`/`/` saat offline; aset statis same-origin memakai cache-first.
+- **Network-only:** request `/api/*`, request cross-origin, dan `/sw.js` tidak di-intercept atau di-cache service worker. Aktivasi SW membersihkan cache versi lama dan memanggil `clients.claim()`. `skipWaiting()` hanya dipicu lewat pesan `SKIP_WAITING` dari halaman.
+- **Banner offline (`#offline-banner`):** tampil saat `navigator.onLine === false` atau event `offline`, tersembunyi saat `online` kembali. Teks menjelaskan bahwa tampilan tersedia tetapi data memerlukan koneksi.
+- **Banner pembaruan (`#update-banner`):** muncul ketika SW baru berstatus `installed`/waiting saat halaman sudah dikontrol SW lama. Tombol `#update-reload` mengirim `{ type: 'SKIP_WAITING' }`, lalu halaman reload sekali saat `controllerchange`.
+- **Tombol Pasang (`#install-app`):** tersembunyi default; event `beforeinstallprompt` di-`preventDefault` dan menampilkan tombol. Klik memanggil `prompt()`/`userChoice` lalu menyembunyikan tombol; event `appinstalled` menyembunyikan tombol dan menampilkan toast "Aplikasi berhasil dipasang.". Tombol tidak tampil di mode standalone atau browser tanpa dukungan.
+- **Batasan offline:** hanya shell/UI yang tersedia offline. Memuat daftar, mencari, menyimpan, mengubah, menghapus, atau sinkronisasi data tetap membutuhkan koneksi; kegagalan API ditampilkan sebagai state error dengan tombol **Coba lagi**, bukan data basi dari cache. Tidak ada antrean penulisan offline.
+
+### Bookmarklet
+- Tombol header `#open-bookmarklet` dan shortcut `b` membuka dialog `#bookmarklet-dialog` berisi tautan yang dapat di-drag (`draggable="true"`), textarea kode, tombol salin dengan umpan balik, dan petunjuk.
+- Kode dibuat dari `window.location.origin` saat ini dan membuka `${origin}/?add=1&url=<location.href>&title=<document.title>` di tab baru.
+- Saat aplikasi dimuat, `consumePendingAddFromUrl()` membaca parameter `add`, `url`, dan `title` **sebelum** `applyFiltersFromUrl()`. Parameter tersebut selalu dihapus dari URL dengan `history.replaceState` sambil mempertahankan parameter filter lain (`q`, `type`, `tag`, `view`, `sort`) dan hash.
+- Jika `add=1`, URL divalidasi hanya `http`/`https`; URL tidak aman diabaikan tanpa membuka dialog. Judul di-trim dan dipotong maksimal 150 karakter. Dialog tambah terbuka dalam mode bookmark dengan URL dan judul terisi melalui properti `.value`; judul prefill dianggap manual (`state.titleManual = true`) sehingga autofill judul tidak menimpanya. Snapshot dirty guard diambil setelah prefill.
+
+### Shortcut keyboard & dialog bantuan
+Shortcut global aktif hanya saat fokus tidak di `input`/`textarea`/`select`/`contenteditable`, tidak ada `<dialog open>`, tanpa modifier Ctrl/Meta/Alt, bukan key repeat, dan bukan komposisi IME. Tombol `#shortcuts-open` dan shortcut `?` membuka dialog `#shortcuts-dialog` (focus trap, Escape, klik backdrop, fokus kembali ke pembuka).
+
+| Tombol | Aksi |
+| :--- | :--- |
+| `/` | Fokus ke kolom pencarian `#search-input` |
+| `n` | Buka dialog tambah item |
+| `1` | Pindah ke tampilan Aktif |
+| `2` | Pindah ke tampilan Favorit |
+| `3` | Pindah ke tampilan Arsip |
+| `4` | Pindah ke tampilan Sampah |
+| `b` | Buka dialog bookmarklet |
+| `?` | Buka dialog bantuan pintasan |
+| `Ctrl`/`⌘` + `Enter` (di form) | Simpan item |
+
+Perpindahan tampilan lewat shortcut memanggil `setView(view)` sehingga state, kontrol, URL, dan paginasi ikut diperbarui/reset.
+
+## 7. Konfigurasi Environment
 
 `backend/.env` (contoh di `backend/.env.example`):
 
@@ -165,14 +216,16 @@ Frontend tetap Vanilla JS ES module tanpa bundler, satu file `style.css`, dan se
 
 Konfigurasi tidak valid membuat server gagal cepat dengan pesan error yang jelas.
 
-## 7. Pengujian
+## 8. Pengujian
 
 - Runner: `node:test` (bawaan Node.js) + `supertest`.
 - Database test terpisah: `bookmark_vault_test` (bisa diganti via `TEST_PGDATABASE`). Script `npm test` membuat DB test bila belum ada dan menjalankan migrasi sebelum tes.
-- Cakupan: validasi/CRUD lama, field baru, catatan bookmark (`notes`), bahasa snippet (`language`), `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON (validasi, merge, replace, rollback), serta validasi dan parser `link-preview` tanpa jaringan.
-- CI: `.github/workflows/ci.yml` menjalankan `npm ci` dan `npm test` dengan service PostgreSQL 16, serta `npm run check` di `frontend/` untuk memeriksa sintaks modul JavaScript.
+- Cakupan: validasi/CRUD lama, field baru, catatan bookmark (`notes`), bahasa snippet (`language`), `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON (validasi, merge, replace, rollback), pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`/trigger/index GIN, multi-kata, frasa, substring, karakter khusus, negasi, trigger update, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, `index.html`, header `/sw.js`), serta validasi dan parser `link-preview` tanpa jaringan.
+- Frontend check `cd frontend && npm run check` menjalankan `node --check sw.js js/*.js`.
+- CI: `.github/workflows/ci.yml` menjalankan `npm ci` dan `npm test` dengan service PostgreSQL 16, serta `npm run check` di `frontend/` untuk memeriksa sintaks service worker dan modul JavaScript.
+- Laporan QA Tahap 4 tersedia di `QA-REPORT-V3.md` (Tahap 3 di `QA-REPORT-V2.md`).
 
-## 8. Struktur Folder
+## 9. Struktur Folder
 ```text
 bookmark-snippet-vault/
 ├── .github/
@@ -183,7 +236,8 @@ bookmark-snippet-vault/
 │   ├── migrations/
 │   │   ├── 001_baseline.js
 │   │   ├── 002_skema_baru.js
-│   │   └── 003_catatan_bookmark.js
+│   │   ├── 003_catatan_bookmark.js
+│   │   └── 004_pencarian_penuh.js
 │   ├── src/
 │   │   ├── app.js
 │   │   ├── config.js
@@ -203,6 +257,8 @@ bookmark-snippet-vault/
 │   │   ├── linkPreview.test.js
 │   │   ├── notes.test.js
 │   │   ├── patch-item.test.js
+│   │   ├── search.test.js
+│   │   ├── static-pwa.test.js
 │   │   ├── tags.test.js
 │   │   └── trash.test.js
 │   ├── .env.example
@@ -211,6 +267,13 @@ bookmark-snippet-vault/
 ├── frontend/
 │   ├── index.html
 │   ├── style.css
+│   ├── manifest.webmanifest  # manifest PWA
+│   ├── sw.js                 # service worker (cache shell, API network-only)
+│   ├── icons/
+│   │   ├── icon.svg
+│   │   ├── icon-192.png
+│   │   ├── icon-512.png
+│   │   └── icon-maskable-512.png
 │   ├── package.json          # {"type":"module"} + script cek sintaks
 │   └── js/
 │       ├── main.js           # entry: import & init semua fitur
@@ -223,19 +286,23 @@ bookmark-snippet-vault/
 │       ├── dialogs.js        # focus trap, backdrop close, helper dialog
 │       ├── preview.js        # deteksi platform, cache, preview video/link
 │       ├── items.js          # fetch + render daftar, kartu, state block
-│       ├── filters.js        # cari, filter tipe/tag, popover, chip, sinkron URL
+│       ├── filters.js        # cari, filter tipe/tag, popover, chip, setView, sinkron URL
 │       ├── tags.js           # metadata tag global (counts & knownTags)
 │       ├── item-form.js      # modal tambah/edit, validasi, catatan/bahasa, tag, dirty guard
 │       ├── title-autofill.js # autofill judul bookmark & tombol "Ambil judul"
 │       ├── highlight.js      # syntax highlight ringan tanpa dependency
 │       ├── tag-manager.js    # dialog kelola tag (rename/merge/hapus)
 │       ├── backup.js         # UI export/import backup JSON
-│       └── delete-dialog.js  # dialog hapus (sampah/permanen) & confirmDeleteItem
+│       ├── delete-dialog.js  # dialog hapus (sampah/permanen) & confirmDeleteItem
+│       ├── pwa.js            # registrasi SW, banner offline/pembaruan, tombol pasang
+│       ├── bookmarklet.js    # dialog bookmarklet & consumePendingAddFromUrl
+│       └── shortcuts.js      # shortcut keyboard & dialog bantuan
 ├── docker-compose.yml
 ├── init.sql
 ├── README.md
 ├── SPEC.md
 ├── TASK.md
 ├── QA-REPORT-V2.md
+├── QA-REPORT-V3.md
 └── .gitignore
 ```

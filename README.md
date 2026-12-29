@@ -8,6 +8,16 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 ## Fitur
 
+### Fitur Tahap 4 (V2)
+
+- **Pencarian penuh:** PostgreSQL full-text search (kolom `search_vector` + trigger + index GIN) untuk pencarian multi-kata dan frasa, tetap didukung fallback substring `ILIKE` untuk perilaku lama.
+- **PWA installable:** manifest, ikon 192/512/maskable, tombol **Pasang aplikasi** (bila didukung browser), dan service worker yang meng-cache shell aplikasi agar UI tetap terbuka saat offline.
+- **Banner offline & pembaruan:** banner offline muncul saat koneksi putus; versi service worker baru memunculkan banner **Muat ulang** untuk mengaktifkan pembaruan.
+- **Bookmarklet simpan cepat:** tautan yang bisa di-drag atau kode untuk disalin; saat diklik dari halaman lain, tab Vault terbuka dengan dialog tambah sudah terisi URL dan judul halaman.
+- **Shortcut keyboard:** `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan pintasan.
+
+> **Catatan penting:** mode offline pada PWA hanya menyimpan shell/tampilan aplikasi. Memuat, mencari, menyimpan, mengubah, atau menghapus data tetap membutuhkan koneksi ke backend; endpoint `/api/*` tidak pernah di-cache dan tidak ada penulisan offline.
+
 ### Fitur Tahap 3 (V2)
 
 - **Tampilan daftar:** segmented **Aktif / Favorit / Arsip / Sampah** dengan state kosong berbeda per tampilan dan sinkronisasi URL (`?view=`).
@@ -22,7 +32,7 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 ### Fitur sebelumnya
 
 - Simpan bookmark dan snippet dengan tag, favorit, dan status arsip.
-- Cari berdasarkan judul/isi/tag, filter tipe/tag, dengan toolbar filter yang tersinkron ke URL.
+- Cari berdasarkan judul/isi/tag (termasuk multi-kata/frasa; lihat bagian **Pencarian penuh**), filter tipe/tag, dengan toolbar filter yang tersinkron ke URL.
 - Tombol *Copy* sekali klik untuk snippet dan tombol buka link untuk bookmark.
 - Preview bookmark: chip platform sumber, thumbnail video rasio 16:9 (YouTube/Vimeo/Dailymotion), dan fallback panel platform.
 - Judul bookmark terisi otomatis dari metadata link (tanpa menimpa ketikan manual; mode edit menyediakan aksi **Ambil judul**).
@@ -118,6 +128,7 @@ Skema database dikelola dengan `node-pg-migrate` di folder `backend/migrations/`
 - `001_baseline` — membuat tabel `vault_items` secara idempoten (`IF NOT EXISTS`) agar aman untuk DB lama maupun baru.
 - `002_skema_baru` — menambahkan `updated_at` + trigger, `favorite`, `archived`, `deleted_at` (soft delete), `language`, index GIN `tags`, dan index `(deleted_at, created_at DESC)`.
 - `003_catatan_bookmark` — menambahkan kolom `notes` untuk catatan bookmark.
+- `004_pencarian_penuh` — menambahkan kolom `search_vector` (`tsvector`), trigger pengisian otomatis dari judul/isi/tag, backfill data lama, dan index GIN untuk pencarian penuh.
 
 ```bash
 cd backend
@@ -125,6 +136,54 @@ npm run migrate:up                      # jalankan migrasi yang belum diterapkan
 npm run migrate:down                    # batalkan migrasi terakhir
 npm run migrate:create -- nama_migrasi  # buat file migrasi baru
 ```
+
+## Pencarian penuh
+
+Kolom pencarian di toolbar mengirim query ke `GET /api/items?search=...`:
+
+- **Multi-kata** — kata-kata dicari lintas judul, isi/kode, dan tag; urutan bebas. Contoh: `performa explain` menemukan snippet yang judulnya memuat "performa" dan isinya memuat "explain".
+- **Frasa** — bungkus dengan tanda kutip untuk urutan kata yang persis, mis. `"full text search"`.
+- **Negasi** — awali kata dengan `-` untuk mengecualikan, mis. `express -legacy`.
+- **Substring lama** — pencarian parsial seperti `xpres` atau potongan URL/tag tetap cocok lewat fallback `ILIKE`.
+- **Karakter khusus aman** — input seperti `"`, `-`, `:`, `'`, atau frasa tidak tertutup tidak membuat server error.
+- Query kosong diabaikan. Pencarian digabung dengan filter tampilan/tipe/tag, sortir, dan paginasi, serta tersinkron ke URL `?q=`.
+
+## Memasang PWA & mode offline
+
+Aplikasi dapat dipasang sebagai PWA di browser berbasis Chromium (Chrome/Edge) saat dijalankan dari `http://localhost:3000` (localhost dianggap secure context) atau origin HTTPS.
+
+1. Jalankan backend dan buka `http://localhost:3000` minimal sekali agar service worker selesai terdaftar.
+2. Klik tombol **Pasang** di header saat muncul, atau gunakan ikon install di bilah alamat browser. Jika browser tidak mendukung `beforeinstallprompt` atau aplikasi sudah berjalan dalam mode standalone, tombol disembunyikan.
+3. Setelah terpasang, aplikasi dapat dibuka dari jendela standalone. Service worker meng-cache shell (`/`, `/index.html`, `style.css`, manifest, ikon, dan seluruh modul `js/*.js`), sehingga tampilan tetap terbuka saat offline dan banner **Anda sedang offline** muncul.
+4. Saat koneksi kembali, banner offline hilang dan data dapat dimuat ulang lewat tombol **Coba lagi**. Jika tersedia versi service worker baru, banner **Versi baru aplikasi tersedia** muncul dengan tombol **Muat ulang** untuk mengaktifkan pembaruan dan membersihkan cache lama.
+
+**Batasan offline:** data TIDAK disimpan atau di-cache oleh service worker. Semua request `/api/*` bersifat network-only (dan request cross-origin tidak di-intercept), jadi saat offline daftar item gagal dimuat dengan state error, pencarian tidak berfungsi, dan tidak ada penyimpanan/perubahan offline. Koneksi ke backend dan PostgreSQL tetap diperlukan untuk membaca atau menulis data.
+
+## Menambah bookmarklet
+
+1. Buka aplikasi Vault, lalu klik tombol **Bookmarklet** di header atau tekan shortcut `b`.
+2. Di dialog yang muncul, seret tautan **Simpan ke Vault** ke bilah bookmark browser Anda. Alternatifnya, klik **Salin kode** lalu buat bookmark baru dan tempel kode tersebut sebagai URL (pastikan browser mengizinkan URL `javascript:`).
+3. Saat berada di halaman web yang ingin disimpan, klik bookmarklet tersebut. Vault akan membuka tab baru dengan dialog **Tambah item** bertipe bookmark yang sudah terisi URL dan judul halaman.
+4. Judul dari bookmarklet dianggap manual sehingga tidak ditimpa autofill; Anda tetap bisa mengeditnya. Parameter `add`, `url`, dan `title` langsung dibersihkan dari URL setelah diproses, tanpa menghapus filter lain atau hash. URL selain `http`/`https` diabaikan dengan aman.
+5. Kode bookmarklet mengikuti origin aplikasi saat dialog dibuka. Jika alamat/port Vault berubah, buka dialog bookmarklet lagi untuk menyalin kode terbaru. Pastikan popup blocker tidak memblokir tab baru.
+
+## Pintasan keyboard
+
+Shortcut global aktif saat fokus tidak berada di kolom input/textarea/select/contenteditable, tidak ada dialog terbuka, tanpa modifier Ctrl/Meta/Alt, dan bukan key repeat/IME. Tekan `?` atau klik tombol keyboard di toolbar untuk membuka dialog bantuan.
+
+| Tombol | Aksi |
+| :--- | :--- |
+| `/` | Fokus ke kolom pencarian |
+| `n` | Tambah item baru |
+| `1` | Tampilan **Aktif** |
+| `2` | Tampilan **Favorit** |
+| `3` | Tampilan **Arsip** |
+| `4` | Tampilan **Sampah** |
+| `b` | Buka dialog bookmarklet |
+| `?` | Buka dialog bantuan pintasan |
+| `Ctrl`/`⌘` + `Enter` | Simpan item saat berada di form tambah/edit |
+
+Perpindahan tampilan lewat angka juga memperbarui URL dan mereset paginasi ke halaman pertama.
 
 ## Backup & impor JSON
 
@@ -162,15 +221,15 @@ npm test
 
 Script test memakai database terpisah `bookmark_vault_test` (tidak menyentuh database utama). Jika database test belum ada, script akan membuatnya lalu menjalankan migrasi secara otomatis; nama database dapat diubah lewat environment variable `TEST_PGDATABASE`. Pastikan user PostgreSQL yang dipakai punya izin membuat database (user `postgres` default memilikinya).
 
-Test memakai `node:test` + `supertest` dan mencakup CRUD/validasi, field baru, catatan bookmark, bahasa snippet, `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON, serta validasi dan parser `link-preview` tanpa jaringan. Workflow CI tersedia di `.github/workflows/ci.yml` dengan service PostgreSQL 16.
+Test memakai `node:test` + `supertest` dan mencakup CRUD/validasi, field baru, catatan bookmark, bahasa snippet, `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON, pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`, trigger, index GIN, multi-kata, frasa, substring, karakter khusus, negasi, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, header service worker), serta validasi dan parser `link-preview` tanpa jaringan. Workflow CI tersedia di `.github/workflows/ci.yml` dengan service PostgreSQL 16.
 
-Untuk memeriksa sintaks seluruh modul frontend:
+Untuk memeriksa sintaks service worker dan seluruh modul frontend:
 
 ```bash
 cd frontend
 npm run check
 ```
 
-Laporan QA menyeluruh Tahap 3 tersedia di [`QA-REPORT-V2.md`](QA-REPORT-V2.md).
+Laporan QA menyeluruh Tahap 4 tersedia di [`QA-REPORT-V3.md`](QA-REPORT-V3.md); laporan Tahap 3 tetap tersedia di [`QA-REPORT-V2.md`](QA-REPORT-V2.md).
 
 > Aplikasi ini untuk penggunaan lokal satu pengguna dan tidak memiliki autentikasi. Jangan paparkan ke internet; kredensial di atas hanya untuk development lokal.
