@@ -2,9 +2,24 @@
 
 Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmark serta potongan kode.
 
-## Screenshot
+## Daftar isi
 
-<img width="1918" height="943" alt="Tampilan utama Bookmark & Snippet Vault dengan sidebar filter dan daftar item" src="https://github.com/user-attachments/assets/9f5edb0a-f0c2-450f-adf1-2751fddb6f91" />
+- [Tangkapan layar](#tangkapan-layar)
+- [Fitur](#fitur)
+- [Teknologi](#teknologi)
+- [Menjalankan secara lokal](#menjalankan-secara-lokal)
+- [Migrasi database](#migrasi-database)
+- [Pencarian penuh](#pencarian-penuh)
+- [Memasang PWA & mode offline](#memasang-pwa--mode-offline)
+- [Menambah bookmarklet](#menambah-bookmarklet)
+- [Pintasan keyboard](#pintasan-keyboard)
+- [Backup & impor JSON](#backup--impor-json)
+- [Menjalankan test](#menjalankan-test)
+- [Catatan keamanan](#catatan-keamanan)
+
+## Tangkapan layar
+
+![Tampilan utama Bookmark & Snippet Vault dengan sidebar filter dan daftar item](screenshots/qa-v4/01-desktop-1280-light.png)
 
 ## Fitur
 
@@ -17,11 +32,11 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 - **Catatan bookmark & bahasa snippet:** catatan multi-baris khusus bookmark (maks. 1000 karakter) dan bahasa snippet (maks. 30 karakter) yang tampil sebagai badge.
 - **Manajemen tag:** dialog **Kelola tag** untuk ganti nama, merge ke tag yang sudah ada, dan melepas tag dari semua item dengan konfirmasi inline.
 - **Sortir & paginasi:** Terbaru, Terlama, Judul A–Z, Terakhir diperbarui; halaman awal 20 item dengan tombol **Muat lebih banyak** dan status "Menampilkan X dari Y item".
-- **Backup JSON:** unduh seluruh data ke `vault-backup-YYYYMMDD.json`, lalu impor kembali dengan mode **Gabungkan** (`merge`) atau **Ganti semua** (`replace`).
+- **Backup JSON:** ekspor seluruh data dan impor kembali dengan mode **Gabungkan** atau **Ganti semua**. Detail di [Backup & impor JSON](#backup--impor-json).
 
 ### Mencari & menyaring
 
-- **Pencarian penuh:** PostgreSQL full-text search (kolom `search_vector` + trigger + index GIN) untuk pencarian multi-kata dan frasa, tetap didukung fallback substring `ILIKE` untuk perilaku lama. Detail sintaks ada di bagian [Pencarian penuh](#pencarian-penuh).
+- **Pencarian penuh:** full-text search PostgreSQL untuk multi-kata dan frasa, dengan fallback substring `ILIKE`. Sintaks dan detail teknis ada di bagian [Pencarian penuh](#pencarian-penuh).
 - Filter tipe dan tag melalui toolbar yang tersinkron ke URL (`?q=`), digabung dengan filter tampilan, sortir, dan paginasi.
 
 ### Membaca & menyalin
@@ -46,34 +61,26 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 ### PWA & mode offline
 
-- **PWA installable:** manifest, ikon 192/512/maskable, tombol **Pasang aplikasi** (bila didukung browser), dan service worker yang meng-cache shell aplikasi agar tampilan tetap terbuka saat offline.
-- **Banner offline & pembaruan:** banner offline muncul saat koneksi putus; versi service worker baru memunculkan banner **Muat ulang** untuk mengaktifkan pembaruan.
-- Panduan pemasangan dan batasan offline ada di bagian [Memasang PWA & mode offline](#memasang-pwa--mode-offline).
+- **PWA installable & mode offline:** manifest, ikon, tombol **Pasang aplikasi**, dan service worker yang meng-cache shell aplikasi.
+- **Banner offline & pembaruan:** banner saat koneksi putus dan banner **Muat ulang** saat versi service worker baru tersedia.
+- Panduan pemasangan, detail cache, dan batasan offline ada di bagian [Memasang PWA & mode offline](#memasang-pwa--mode-offline).
 
 ### Bookmarklet & pintasan keyboard
 
-- **Bookmarklet simpan cepat:** tautan yang bisa di-drag atau kode untuk disalin; saat diklik dari halaman lain, tab Vault terbuka dengan dialog tambah sudah terisi URL dan judul halaman.
-- **Shortcut keyboard:** `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan pintasan.
+- **Bookmarklet simpan cepat:** tautan yang bisa di-drag atau kode untuk disalin, membuka Vault dengan form tambah terisi URL dan judul halaman. Cara pakai ada di [Menambah bookmarklet](#menambah-bookmarklet).
+- **Pintasan keyboard:** `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan. Daftar lengkap ada di [Pintasan keyboard](#pintasan-keyboard).
 
 ### API v2
 
-API mendukung filter favorit/arsip, sortir, paginasi (`X-Total-Count`), manajemen tag, soft delete/trash, restore, hapus permanen, dan backup JSON. Backend melayani API (`/api`) sekaligus file frontend dari satu origin.
+API mendukung filter favorit/arsip, sortir, paginasi (`X-Total-Count`), manajemen tag, soft delete/trash, restore, hapus permanen, dan backup JSON.
 
 Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
 
 ## Teknologi
 
-**Backend**
-
-[![Node.js](https://img.shields.io/badge/Node.js-runtime-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express.js-framework-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-database-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-
-**Frontend**
-
-[![HTML5](https://img.shields.io/badge/HTML5-markup-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
-[![CSS3](https://img.shields.io/badge/CSS3-styling-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS)
-[![Vanilla JavaScript](https://img.shields.io/badge/Vanilla_JavaScript-frontend-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
+| Backend | Frontend |
+| :--- | :--- |
+| [![Node.js](https://img.shields.io/badge/Node.js-runtime-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/) [![Express](https://img.shields.io/badge/Express.js-framework-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/) [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-database-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/) | [![HTML5](https://img.shields.io/badge/HTML5-markup-E34F26?style=flat-square&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML) [![CSS3](https://img.shields.io/badge/CSS3-styling-1572B6?style=flat-square&logo=css3&logoColor=white)](https://developer.mozilla.org/docs/Web/CSS) [![Vanilla JavaScript](https://img.shields.io/badge/Vanilla_JavaScript-frontend-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript) |
 
 ## Menjalankan secara lokal
 
@@ -108,21 +115,16 @@ Spesifikasi lengkap skema dan endpoint ada di [`SPEC.md`](SPEC.md).
 
    `PGHOST`, `PGDATABASE`, dan `PGUSER` wajib diisi. `PORT` (default `3000`) dan `PGPORT` (default `5432`) harus berupa angka bulat 1–65535. Jika konfigurasi tidak valid, server langsung berhenti dengan pesan error yang jelas.
 
-3. Masuk ke folder `backend`, install dependency, lalu jalankan migrasi database:
+3. Masuk ke folder `backend`, install dependency, jalankan migrasi database, lalu nyalakan server:
 
    ```bash
    cd backend
    npm install
    npm run migrate:up
-   ```
-
-4. Masih di folder `backend`, jalankan backend lalu buka `http://localhost:3000`:
-
-   ```bash
    node src/server.js
    ```
 
-   Backend melayani API (`/api`) sekaligus file frontend dari satu origin. Periksa dengan `curl http://localhost:3000/api/health`.
+   Buka `http://localhost:3000`. Backend melayani API (`/api`) sekaligus file frontend dari satu origin. Periksa dengan `curl http://localhost:3000/api/health`.
 
    Untuk mode pengembangan terpisah, frontend masih bisa dijalankan dengan `cd frontend && python3 -m http.server 4173`. Set `CORS_ORIGIN=http://localhost:4173` di `backend/.env` (bisa beberapa origin dipisah koma), lalu buka `http://localhost:4173`.
 
@@ -181,9 +183,9 @@ Aplikasi dapat dipasang sebagai PWA di browser berbasis Chromium (Chrome/Edge) s
 ## Menambah bookmarklet
 
 1. Buka aplikasi Vault, lalu klik tombol **Bookmarklet** di header atau tekan shortcut `b`.
-2. Di dialog yang muncul, seret tautan **Simpan ke Vault** ke bilah bookmark browser Anda. Alternatifnya, klik **Salin kode** lalu buat bookmark baru dan tempel kode tersebut sebagai URL (pastikan browser mengizinkan URL `javascript:`).
+2. Di dialog yang muncul, seret tautan **Simpan ke Vault** ke bilah bookmark browser. Alternatifnya, klik **Salin kode** lalu buat bookmark baru dan tempel kode tersebut sebagai URL (pastikan browser mengizinkan URL `javascript:`).
 3. Saat berada di halaman web yang ingin disimpan, klik bookmarklet tersebut. Vault akan membuka tab baru dengan dialog **Tambah item** bertipe bookmark yang sudah terisi URL dan judul halaman.
-4. Judul dari bookmarklet dianggap manual sehingga tidak ditimpa autofill; Anda tetap bisa mengeditnya. Parameter `add`, `url`, dan `title` langsung dibersihkan dari URL setelah diproses, tanpa menghapus filter lain atau hash. URL selain `http`/`https` diabaikan dengan aman.
+4. Judul dari bookmarklet dianggap manual sehingga tidak ditimpa autofill; judulnya tetap bisa diedit. Parameter `add`, `url`, dan `title` langsung dibersihkan dari URL setelah diproses, tanpa menghapus filter lain atau hash. URL selain `http`/`https` diabaikan dengan aman.
 5. Kode bookmarklet mengikuti origin aplikasi saat dialog dibuka. Jika alamat/port Vault berubah, buka dialog bookmarklet lagi untuk menyalin kode terbaru. Pastikan popup blocker tidak memblokir tab baru.
 
 ## Pintasan keyboard
@@ -259,7 +261,14 @@ cd frontend
 npm run check
 ```
 
-Laporan QA menyeluruh Tahap 5 tersedia di [`QA-REPORT-V4.md`](QA-REPORT-V4.md) (beserta screenshot di `screenshots/qa-v4/`); laporan Tahap 4 tersedia di [`QA-REPORT-V3.md`](QA-REPORT-V3.md), laporan Tahap 3 di [`QA-REPORT-V2.md`](QA-REPORT-V2.md), dan laporan awal di [`QA-REPORT.md`](QA-REPORT.md).
+Laporan QA tersedia per tahap:
+
+| Tahap | Laporan | Screenshot |
+| :--- | :--- | :--- |
+| 5 | [`QA-REPORT-V4.md`](QA-REPORT-V4.md) | `screenshots/qa-v4/` |
+| 4 | [`QA-REPORT-V3.md`](QA-REPORT-V3.md) | - |
+| 3 | [`QA-REPORT-V2.md`](QA-REPORT-V2.md) | - |
+| Awal | [`QA-REPORT.md`](QA-REPORT.md) | - |
 
 ## Catatan keamanan
 
