@@ -286,9 +286,13 @@ router.get('/', async (req, res) => {
   }
 
   if (search?.trim()) {
-    values.push(`%${search.trim()}%`);
+    const trimmedSearch = search.trim();
+    values.push(trimmedSearch);
+    const ftsParam = `$${values.length}`;
+    values.push(`%${trimmedSearch}%`);
+    const ilikeParam = `$${values.length}`;
     filters.push(
-      `(title ILIKE $${values.length} OR content ILIKE $${values.length} OR EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE t ILIKE $${values.length}))`,
+      `(search_vector @@ websearch_to_tsquery('simple', ${ftsParam}) OR title ILIKE ${ilikeParam} OR content ILIKE ${ilikeParam} OR EXISTS (SELECT 1 FROM unnest(tags) AS t WHERE t ILIKE ${ilikeParam}))`,
     );
   }
 
