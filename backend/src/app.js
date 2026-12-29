@@ -34,7 +34,18 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Not found.' });
 });
 
-app.use(express.static(path.resolve(__dirname, '../../frontend')));
+app.use(
+  express.static(path.resolve(__dirname, '../../frontend'), {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.webmanifest')) {
+        res.setHeader(
+          'Content-Type',
+          'application/manifest+json; charset=utf-8',
+        );
+      }
+    },
+  }),
+);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found.' });
