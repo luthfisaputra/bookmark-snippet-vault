@@ -211,6 +211,11 @@
         <path d="M18 12.5h.01" />
         <path d="M8 16h8" />
       </symbol>
+      <symbol id="icon-logout" viewBox="0 0 24 24">
+        <path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+        <path d="m16 17 5-5-5-5" />
+        <path d="M21 12H9" />
+      </symbol>
     </svg>
 
     <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
@@ -400,6 +405,17 @@
               >
                 <svg class="icon" aria-hidden="true"><use href="#icon-keyboard" /></svg>
                 <span class="btn-label">Pintasan keyboard</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="logout-button"
+                aria-label="Keluar dari akun"
+                title="Keluar"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-logout" /></svg>
+                <span class="btn-label">Keluar</span>
               </button>
             </div>
           </div>
@@ -1902,6 +1918,6 @@
 
     <div id="toast-region" class="toast-region"></div>
 
-    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/main.js"></script>
   </body>
 </html>
