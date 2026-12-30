@@ -2,6 +2,7 @@ const path = require('path');
 const cors = require('cors');
 const express = require('express');
 const config = require('./config');
+const db = require('./db');
 const itemsRouter = require('./routes/items');
 const tagsRouter = require('./routes/tags');
 const linkPreviewRouter = require('./routes/linkPreview');
@@ -14,6 +15,7 @@ const { securityHeaders, originCheck } = require('./security');
 const app = express();
 
 app.disable('x-powered-by');
+app.set('trust proxy', config.trustProxy);
 app.use(securityHeaders());
 
 if (config.nodeEnv !== 'production' && config.corsOrigins.length > 0) {
@@ -35,8 +37,14 @@ app.use('/api/backup', requireAuth, backupRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/invites', invitesRouter);
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok' });
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.testConnection();
+    return res.status(200).json({ status: 'ok', db: 'ok' });
+  } catch {
+    // Detail error database tidak boleh bocor ke klien.
+    return res.status(503).json({ status: 'error', db: 'down' });
+  }
 });
 
 // Keep unknown API routes as JSON instead of falling through to static files.
@@ -69,6 +77,34 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Not found.' });
 });
 
+function sanitizeErrorMessage(rawMessage) {
+  const message = typeof rawMessage === 'string' ? rawMessage : '';
+  return message
+    .replace(
+      /(token|password|pass|secret|cookie|authorization|session|invite)(\s*["']?\s*[:=]\s*|\s+)[^\s&"',;]+/gi,
+      '$1$2[REDACTED]',
+    )
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+    .slice(0, 500);
+}
+
+function logServerError(error) {
+  const name =
+    typeof error?.name === 'string' && error.name.trim()
+      ? error.name.trim().slice(0, 80)
+      : 'Error';
+  const code =
+    typeof error?.code === 'string' && error.code.trim()
+      ? error.code.trim().slice(0, 80)
+      : '';
+  const message = sanitizeErrorMessage(error?.message);
+  console.error(
+    `Unexpected server error${code ? ` (${code})` : ''}: ${name}${
+      message ? `: ${message}` : ''
+    }`,
+  );
+}
+
 app.use((error, req, res, next) => {
   if (res.headersSent) {
     return next(error);
@@ -92,7 +128,7 @@ app.use((error, req, res, next) => {
     });
   }
 
-  console.error('Unexpected server error:', error);
+  logServerError(error);
   return res.status(500).json({
     error: invitePath
       ? 'Terjadi kesalahan internal.'
