@@ -10,6 +10,10 @@ const router = express.Router();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 200;
 const cache = new Map();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const rateLimitBuckets = new Map();
+let lastRateLimitCleanupAt = 0;
 
 const PUBLIC_ERROR_MESSAGES = {
   invalid_url: 'A valid http or https URL is required.',
@@ -41,6 +45,44 @@ function cachePreview(key, value) {
   });
 }
 
+function rateLimitByUser(req, res, next) {
+  const now = Date.now();
+  const key =
+    req.user?.id !== undefined ? `user:${req.user.id}` : `ip:${req.ip}`;
+  let bucket = rateLimitBuckets.get(key);
+
+  if (!bucket || now >= bucket.startedAt + RATE_LIMIT_WINDOW_MS) {
+    bucket = { startedAt: now, count: 0 };
+    rateLimitBuckets.set(key, bucket);
+  }
+
+  bucket.count += 1;
+  if (bucket.count > RATE_LIMIT_MAX_REQUESTS) {
+    const retryAfter = Math.max(
+      1,
+      Math.ceil((bucket.startedAt + RATE_LIMIT_WINDOW_MS - now) / 1000),
+    );
+    res.set('Retry-After', String(retryAfter));
+    return res
+      .status(429)
+      .json({ error: 'Terlalu banyak permintaan. Coba lagi nanti.' });
+  }
+
+  if (
+    rateLimitBuckets.size > 1000 &&
+    now - lastRateLimitCleanupAt >= RATE_LIMIT_WINDOW_MS
+  ) {
+    for (const [bucketKey, entry] of rateLimitBuckets) {
+      if (now >= entry.startedAt + RATE_LIMIT_WINDOW_MS) {
+        rateLimitBuckets.delete(bucketKey);
+      }
+    }
+    lastRateLimitCleanupAt = now;
+  }
+
+  return next();
+}
+
 function sendPreviewError(res, error) {
   if (error instanceof LinkPreviewError) {
     const message =
@@ -52,7 +94,7 @@ function sendPreviewError(res, error) {
   return res.status(502).json({ error: 'Failed to fetch link metadata.' });
 }
 
-router.get('/', async (req, res) => {
+router.get('/', rateLimitByUser, async (req, res) => {
   const { url } = req.query;
 
   if (typeof url !== 'string' || !url.trim()) {

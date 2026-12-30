@@ -56,10 +56,12 @@ router.get('/', async (req, res) => {
        CROSS JOIN LATERAL unnest(v.tags) AS t(tag)
        WHERE v.deleted_at IS NULL
          AND v.archived = false
+         AND v.user_id = $1
          AND t.tag IS NOT NULL
          AND btrim(t.tag) <> ''
        GROUP BY lower(t.tag)
        ORDER BY lower(MIN(t.tag)) ASC`,
+      [req.user.id],
     );
 
     return res.json(result.rows);
@@ -92,19 +94,20 @@ router.put('/:name', async (req, res) => {
     const matches = await client.query(
       `SELECT id, tags
        FROM vault_items
-       WHERE EXISTS (
-         SELECT 1 FROM unnest(tags) AS t WHERE lower(t) = lower($1)
+       WHERE user_id = $1
+         AND EXISTS (
+           SELECT 1 FROM unnest(tags) AS t WHERE lower(t) = lower($2)
        )`,
-      [oldName],
+      [req.user.id, oldName],
     );
 
     let updated = 0;
     for (const row of matches.rows) {
       const nextTags = replaceTagInList(row.tags, oldName, newName);
-      await client.query('UPDATE vault_items SET tags = $1 WHERE id = $2', [
-        nextTags,
-        row.id,
-      ]);
+      await client.query(
+        'UPDATE vault_items SET tags = $1 WHERE id = $2 AND user_id = $3',
+        [nextTags, row.id, req.user.id],
+      );
       updated += 1;
     }
 
@@ -132,10 +135,11 @@ router.delete('/:name', async (req, res) => {
     const matches = await client.query(
       `SELECT id, tags
        FROM vault_items
-       WHERE EXISTS (
-         SELECT 1 FROM unnest(tags) AS t WHERE lower(t) = lower($1)
+       WHERE user_id = $1
+         AND EXISTS (
+           SELECT 1 FROM unnest(tags) AS t WHERE lower(t) = lower($2)
        )`,
-      [tagName],
+      [req.user.id, tagName],
     );
 
     let updated = 0;
@@ -144,10 +148,10 @@ router.delete('/:name', async (req, res) => {
         (tag) =>
           typeof tag !== 'string' || tag.toLowerCase() !== tagName.toLowerCase(),
       );
-      await client.query('UPDATE vault_items SET tags = $1 WHERE id = $2', [
-        nextTags,
-        row.id,
-      ]);
+      await client.query(
+        'UPDATE vault_items SET tags = $1 WHERE id = $2 AND user_id = $3',
+        [nextTags, row.id, req.user.id],
+      );
       updated += 1;
     }
 
