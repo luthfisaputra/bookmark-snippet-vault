@@ -6,6 +6,7 @@ const itemsRouter = require('./routes/items');
 const tagsRouter = require('./routes/tags');
 const linkPreviewRouter = require('./routes/linkPreview');
 const backupRouter = require('./routes/backup');
+const authRouter = require('./routes/auth');
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use('/api/items', itemsRouter);
 app.use('/api/tags', tagsRouter);
 app.use('/api/link-preview', linkPreviewRouter);
 app.use('/api/backup', backupRouter);
+app.use('/api/auth', authRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
