@@ -7,6 +7,7 @@ const tagsRouter = require('./routes/tags');
 const linkPreviewRouter = require('./routes/linkPreview');
 const backupRouter = require('./routes/backup');
 const authRouter = require('./routes/auth');
+const invitesRouter = require('./routes/invites');
 
 const app = express();
 
@@ -26,6 +27,7 @@ app.use('/api/tags', tagsRouter);
 app.use('/api/link-preview', linkPreviewRouter);
 app.use('/api/backup', backupRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/invites', invitesRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -33,7 +35,10 @@ app.get('/api/health', (req, res) => {
 
 // Keep unknown API routes as JSON instead of falling through to static files.
 app.use('/api', (req, res) => {
-  res.status(404).json({ error: 'Not found.' });
+  const invitePath = req.path === '/invites' || req.path.startsWith('/invites/');
+  res.status(404).json({
+    error: invitePath ? 'Undangan tidak ditemukan.' : 'Not found.',
+  });
 });
 
 const frontendDir = path.resolve(__dirname, '../../frontend');
@@ -63,16 +68,30 @@ app.use((error, req, res, next) => {
     return next(error);
   }
 
+  const invitePath =
+    req.path === '/api/invites' || req.path.startsWith('/api/invites/');
   if (error?.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Invalid JSON body.' });
+    return res.status(400).json({
+      error: invitePath
+        ? 'Isi permintaan harus berupa JSON yang valid.'
+        : 'Invalid JSON body.',
+    });
   }
 
   if (error?.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'Request body is too large.' });
+    return res.status(413).json({
+      error: invitePath
+        ? 'Ukuran isi permintaan terlalu besar.'
+        : 'Request body is too large.',
+    });
   }
 
   console.error('Unexpected server error:', error);
-  return res.status(500).json({ error: 'Internal server error.' });
+  return res.status(500).json({
+    error: invitePath
+      ? 'Terjadi kesalahan internal.'
+      : 'Internal server error.',
+  });
 });
 
 module.exports = app;
