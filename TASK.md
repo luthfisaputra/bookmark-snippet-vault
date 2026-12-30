@@ -399,3 +399,218 @@
   - **Uji:** seluruh test backend lulus, `frontend npm run check` lulus, live smoke test via Express, verifikasi visual dan fungsional sesuai daftar laporan.
 
 > **Catatan Tahap 5:** modul JS baru `frontend/js/header-menu.js` (task 5.3) dan `frontend/js/filter-sheet.js` (task 5.5) wajib dimasukkan ke precache dan versi cache `frontend/sw.js`; font baru (task 5.1) juga wajib ada di precache agar tipografi tetap sama saat offline. Task 5.7 dan 5.10 tidak menambah modul JS baru, tetapi tetap wajib menaikkan versi cache `sw.js` karena `index.html`/`style.css` berubah.
+
+---
+
+# V3: ONLINE MULTI-USER, AUTH & DEPLOYMENT
+
+> **Konteks & aturan kerja:**
+> - Produk v3 **bukan lagi single-user lokal**: aplikasi dapat di-deploy online, mendukung banyak pengguna dengan login, dan setiap pengguna hanya dapat mengakses datanya sendiri.
+> - Tetap memakai stack yang sama: **Express + PostgreSQL `pg` SQL murni + Vanilla JS ES module tanpa framework/bundler**, `style.css` tetap satu file, tanpa ORM.
+> - Dikerjakan **bertahap: spesifikasi → fondasi auth → isolasi data → frontend auth → hardening → deployment → QA**. Kerjakan **1 task per sesi/prompt**, jelaskan cara mengujinya, lalu tunggu konfirmasi sebelum lanjut.
+> - Komunikasi, teks UI, pesan error, toast, dan email memakai **Bahasa Indonesia**.
+> - Setiap task backend wajib menambah/memperbarui test `node:test`; setiap task frontend wajib lolos `cd frontend && npm run check` dan diuji manual/Playwright; semua UI baru harus aksesibel, berfungsi di tema terang/gelap, dan mobile 320/390 tanpa overflow.
+> - **Keputusan yang sudah disepakati:**
+>   - Model pendaftaran: **invite-only** — admin membuat kode/link undangan (opsional terikat email), pengguna mendaftar sendiri dengan undangan tersebut.
+>   - Email: **SMTP** untuk verifikasi email, reset password, dan undangan (dependency baru: `nodemailer`).
+>   - Password hashing: **argon2id** (dependency baru: `argon2`).
+>   - Sesi: **cookie opaque `httpOnly`** + token acak yang di-hash di tabel `sessions` (bukan JWT, tanpa dependency session tambahan).
+>   - Deployment: **VPS + Docker Compose + Caddy** (HTTPS otomatis via reverse proxy).
+>   - Data lama: dipindahkan ke **akun admin pertama** lewat bootstrap; tidak ada data yang hilang.
+>   - Tabel baru: `users`, `sessions`, `invites`, `auth_tokens`; aturan “1 tabel `vault_items`” dari v1–v2 digantikan aturan **semua data item wajib ter-scope `user_id`**.
+>   - Role: `users.is_admin` (admin dapat mengelola undangan); tidak ada sharing/kolaborasi antar-user di V3.
+> - **Urutan pengerjaan:** 0.1 → 0.2 → 0.3 → 1.1 → 1.2 → 1.3 → 1.4 → 1.5 → 1.6 → 2.1 → 2.2 → 2.3 → 2.4 → 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 4.1 → 4.2 → 4.3 → 5.1 → 5.2 → 5.3 → 5.4 → 6.1 → 6.2 → 6.3 → 6.4.
+> - **Catatan penting:** setiap modul JS baru (`auth.js`, `admin-invites.js`, `theme-init.js`, dst.) wajib masuk `PRECACHE_URLS` dan menaikkan `CACHE_VERSION` di `frontend/sw.js`. `/api/*` dan data pribadi pengguna **tidak boleh** pernah di-cache service worker.
+
+## Tahap 0: Spesifikasi, Aturan & Model Ancaman
+
+- [ ] **0.1 Perbarui `SPEC.md` untuk scope V3**
+  - **File:** `SPEC.md`.
+  - **Detail:** ganti pernyataan “single-user lokal” menjadi aplikasi online multi-user yang dapat di-deploy; dokumentasikan alur auth (invite-only, verifikasi email, login, lupa/reset password, ganti password, logout, peran admin), tabel baru (`users`, `sessions`, `invites`, `auth_tokens`), kolom `vault_items.user_id`, daftar endpoint `/api/auth/*` dan `/api/invites/*`, aturan semua endpoint lama wajib autentikasi dan ter-scope user, arsitektur deployment VPS + Docker Compose + Caddy, serta daftar di luar scope (sharing publik, kolaborasi realtime, sinkronisasi offline tulis, OAuth/social login, 2FA, multi-tenant organisasi).
+  - **Uji:** review dokumen; tidak ada kontradiksi “tanpa login”/“single-user” yang tersisa di `SPEC.md`.
+
+- [ ] **0.2 Perbarui `AGENTS.md` dan ringkasan produk di `README.md`**
+  - **File:** `AGENTS.md`, `README.md`.
+  - **Detail:** perbarui konteks project (V3 online multi-user dengan auth), aturan kerja baru (semua query item wajib `user_id`, route baru wajib `requireAuth`, dependency yang diizinkan `argon2` dan `nodemailer`, pelanggaran isolasi data dianggap bug kritis), struktur folder baru (`backend/src/auth/`, `backend/src/middleware/`, `backend/scripts/`), dan catatan bahwa tahap aktif adalah V3. Di `README.md`, sesuaikan deskripsi fitur dan tautan bagian baru (belum perlu detail deploy).
+  - **Uji:** review dokumen; instruksi lama yang bertentangan (tanpa auth/tanpa login) sudah tidak ada.
+
+- [ ] **0.3 Buat dokumen model ancaman & checklist keamanan (`SECURITY.md`)**
+  - **File:** `SECURITY.md` (baru).
+  - **Detail:** tulis aset yang dilindungi (item, kredensial, sesi, token undangan/reset), aktor (anonim, user biasa, admin, penyerang), dan ancaman utama: IDOR/kebocoran antar-user, pencurian sesi/cookie, session fixation, CSRF, brute force/login abuse, enumerasi email, XSS, SSRF pada `link-preview`, penyalahgunaan import/export, kebocoran token di log, secret di repo, serta risiko deployment (port DB terbuka, tanpa HTTPS). Sertakan checklist mitigasi yang akan diverifikasi di Tahap 4 dan 6, serta kebijakan rotasi/backup DB.
+  - **Uji:** review dokumen; setiap ancaman memiliki mitigasi yang jelas dan dapat diuji.
+
+## Tahap 1: Fondasi Database & Autentikasi Backend
+
+> **Catatan urutan migrasi:** migrasi `005` menambah `user_id` masih nullable agar data lama bisa di-backfill; `bootstrap-admin` membuat admin pertama dan mengisi `user_id` data lama; migrasi `006` baru memasang `NOT NULL`. Database baru/kosong aman menjalankan `005` → `006`; database lama wajib menjalankan bootstrap di antara keduanya (diotomatiskan di skrip deploy Tahap 5).
+
+### 1A. Skema & utilitas auth
+- [ ] **1.1 Migrasi skema multi-user (`005` & `006`)**
+  - **File:** `backend/migrations/005_multiuser_auth.js` (baru), `backend/migrations/006_user_id_not_null.js` (baru).
+  - **Detail:** `005` membuat tabel:
+    - `users` — `id SERIAL PRIMARY KEY`, `email VARCHAR(254) NOT NULL UNIQUE` (disimpan lowercase), `password_hash TEXT NOT NULL`, `display_name VARCHAR(80) NOT NULL`, `is_admin BOOLEAN NOT NULL DEFAULT false`, `email_verified_at TIMESTAMPTZ NULL`, `created_at`, `updated_at` + trigger `updated_at`.
+    - `sessions` — `id BIGSERIAL PRIMARY KEY`, `token_hash CHAR(64) NOT NULL UNIQUE`, `user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `expires_at TIMESTAMPTZ NOT NULL`, `created_at`, `last_seen_at`.
+    - `invites` — `id SERIAL PRIMARY KEY`, `token_hash CHAR(64) NOT NULL UNIQUE`, `email VARCHAR(254) NULL`, `created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `expires_at TIMESTAMPTZ NOT NULL`, `used_at TIMESTAMPTZ NULL`, `revoked_at TIMESTAMPTZ NULL`, `created_at`.
+    - `auth_tokens` — `id BIGSERIAL PRIMARY KEY`, `user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE`, `token_hash CHAR(64) NOT NULL UNIQUE`, `type VARCHAR(20) NOT NULL CHECK (type IN ('verify_email','reset_password'))`, `expires_at TIMESTAMPTZ NOT NULL`, `used_at TIMESTAMPTZ NULL`, `created_at`.
+    - Tambah `vault_items.user_id INTEGER NULL REFERENCES users(id) ON DELETE CASCADE` di `005`, beserta index `(user_id, deleted_at, created_at DESC)`, `(user_id, favorite)`, `(user_id, archived)`, `(user_id, type)`; index GIN tag & `search_vector` tetap dipertahankan. `006` mengubah `user_id` menjadi `NOT NULL` (down: kembalikan nullable). Sertakan down migration yang bersih.
+  - **Uji:** `cd backend && npm test` (database test kosong lolos `005`→`006`); uji manual `migrate:up`/`migrate:down` bolak-balik di database sekali pakai; pastikan index dan FK terbentuk.
+
+- [ ] **1.2 Utilitas auth, konfigurasi baru & skrip bootstrap admin**
+  - **File:** `backend/package.json`, `backend/src/config.js`, `backend/src/auth/password.js`, `backend/src/auth/tokens.js`, `backend/src/auth/cookies.js`, `backend/src/auth/mailer.js`, `backend/src/auth/validate.js`, `backend/scripts/bootstrap-admin.js` (semua modul baru kecuali config/package), `backend/.env.example`.
+  - **Detail:** pasang dependency `argon2` dan `nodemailer`. Buat helper:
+    - `password.js` — `hashPassword` (argon2id, parameter aman mis. memoryCost 19456/timeCost 2/parallelism 1) dan `verifyPassword`.
+    - `tokens.js` — `generateToken()` (32 byte acak base64url), `hashToken()` (SHA-256 hex untuk disimpan), `generateInviteToken`, `generateAuthToken`.
+    - `cookies.js` — parse cookie request tanpa dependency, set/clear cookie `vault_session` dengan `HttpOnly; SameSite=Lax; Path=/; Max-Age` dan `Secure` sesuai konfigurasi.
+    - `mailer.js` — transport `nodemailer` dari env; fungsi `sendVerificationEmail`, `sendPasswordResetEmail`, `sendInviteEmail` berisi tautan `${APP_BASE_URL}/...`; dukung `MAIL_TRANSPORT=json`/memory untuk test agar email dapat diperiksa tanpa jaringan.
+    - `validate.js` — normalisasi email lowercase/trim, validasi format email, panjang password 10–128, `displayName` 1–80, `cleanDisplayName`.
+    - `config.js` — tambah `NODE_ENV`, `APP_BASE_URL`, `COOKIE_SECURE` (default `true` di production), `TRUST_PROXY`, `SESSION_TTL_DAYS` (default 30), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`; validasi gagal-cepat untuk nilai yang terisi/required di production.
+    - `scripts/bootstrap-admin.js` + script npm `bootstrap:admin` — membaca `ADMIN_EMAIL`/`ADMIN_PASSWORD`, membuat admin (argon2id) jika belum ada, menugaskan semua `vault_items` dengan `user_id IS NULL` ke admin tersebut, idempoten, gagal dengan pesan jelas bila env tidak lengkap dan belum ada admin. Tambah `argon2`/`nodemailer` dan variabel baru ke `.env.example`.
+  - **Uji:** unit test hash/verify password, token unik & hash, parser cookie, validasi email/password; test config invalid gagal; test bootstrap di DB test (admin dibuat, item lama ter-backfill, jalan dua kali tidak duplikat); `npm test` lama tetap lulus setelah setup test memakai bootstrap yang sesuai.
+
+### 1B. Sesi & endpoint autentikasi
+- [ ] **1.3 Manajemen sesi, middleware `requireAuth`, `GET /api/auth/me` & logout**
+  - **File:** `backend/src/auth/session.js` (baru), `backend/src/middleware/requireAuth.js` (baru), `backend/src/routes/auth.js` (baru), `backend/src/app.js`, `backend/test/auth-session.test.js` (baru).
+  - **Detail:** `session.js` — `createSession(userId)` membuat token baru + simpan hash + `expires_at`, `findUserBySession(token)` join `users` dan cek belum kedaluwarsa, `revokeSession(token)`, `revokeUserSessions(userId, { exceptToken })`, `deleteExpiredSessions()`; perbarui `last_seen_at` secara hemat. `requireAuth` membaca cookie, memvalidasi sesi, mengisi `req.user = { id, email, display_name, is_admin, email_verified_at }` dan `req.sessionTokenHash`; gagal → `401 { "error": "Autentikasi diperlukan." }`. Route `GET /api/auth/me` mengembalikan user (tanpa `password_hash`), `POST /api/auth/logout` menghapus sesi dan mengosongkan cookie. Mount router `/api/auth` di `app.js` tanpa mengubah route lama dulu.
+  - **Uji:** test login-session (buat user di DB): cookie `HttpOnly`/`SameSite=Lax`, sesi valid mengembalikan `me`, sesi kedaluwarsa/dicabut ditolak `401`, logout menghapus baris sesi & cookie, `password_hash` tidak pernah ikut respons.
+
+- [ ] **1.4 API admin untuk undangan (`/api/invites`)**
+  - **File:** `backend/src/middleware/requireAdmin.js` (baru), `backend/src/routes/invites.js` (baru), `backend/src/app.js`, `backend/test/invites.test.js` (baru).
+  - **Detail:** mount `/api/invites` dengan `requireAuth` + `requireAdmin` (`403` untuk non-admin). `GET /api/invites` — daftar undangan (id, email, status `pending|used|expired|revoked`, `created_at`, `expires_at`, `used_at`, `revoked_at`) tanpa `token_hash`. `POST /api/invites` — body `{ email? }` (opsional, validasi format jika diisi); buat token acak, simpan hash, berlaku default 7 hari; kirim email undangan lewat `sendInviteEmail` bila email diisi; respons `201` berisi metadata + `inviteUrl` (`${APP_BASE_URL}/?invite=<token>`) **hanya sekali** saat dibuat. `DELETE /api/invites/:id` — mencabut undangan `pending` (`revoked_at`), `404` bila tidak ada. Semua error JSON.
+  - **Uji:** `npm test` — non-admin `403`, tanpa sesi `401`, admin membuat undangan (email terkirim versi mock / `inviteUrl` ada dan token mentah tidak tersimpan di DB), daftar tidak membocorkan token, undangan `used`/`expired`/`revoked` tidak bisa dipakai, `404` untuk id invalid.
+
+- [ ] **1.5 Registrasi invite-only & verifikasi email**
+  - **File:** `backend/src/routes/auth.js`, `backend/src/auth/register.js` (opsional helper), `backend/test/auth-register.test.js` (baru).
+  - **Detail:** `POST /api/auth/register` — body `{ token, email, password, displayName }`: validasi undangan ada, belum dipakai/dicabut/kedaluwarsa; jika undangan terikat email, email harus cocok (case-insensitive); email unik; password & displayName sesuai `validate.js`; buat user `email_verified_at = NULL`; tandai undangan `used_at` dan buat `auth_tokens` tipe `verify_email` (berlaku 24 jam) + kirim email **dalam transaksi/kompensasi yang aman**; respons `201 { "message": "Akun dibuat. Silakan verifikasi email Anda." }` tanpa mengembalikan token. `POST /api/auth/verify-email` — body `{ token }`: token valid & belum dipakai → set `email_verified_at`, tandai `used_at`, hapus token verifikasi lain; respons sukses; token salah/kedaluwarsa/terpakai → `400`. `POST /api/auth/resend-verification` — body `{ email }`, selalu respons generik `200`, rate-limited, hanya mengirim bila user ada dan belum terverifikasi.
+  - **Uji:** `npm test` — registrasi sukses dengan undangan, undangan kedaluwarsa/terpakai/dicabut ditolak, email tidak cocok ditolak, email duplikat ditolak, password lemah `400`, login user belum terverifikasi ditolak, verifikasi sekali pakai, resend tidak membocorkan keberadaan akun, email verifikasi terkirim ke mock dengan tautan `APP_BASE_URL`.
+
+- [ ] **1.6 Login, rate limit, lupa/reset password & ganti password**
+  - **File:** `backend/src/routes/auth.js`, `backend/src/rateLimit.js` (baru), `backend/test/auth-login.test.js` (baru), `backend/test/auth-password.test.js` (baru).
+  - **Detail:** buat `rateLimit.js` — limiter fixed-window in-memory yang dapat dikonfigurasi (key + limit + windowMs), mengembalikan `429` JSON + header `Retry-After`, punya fungsi reset untuk test. Endpoint:
+    - `POST /api/auth/login` — `{ email, password }`; pesan gagal generik `401 { "error": "Email atau kata sandi salah." }`; tolak user belum terverifikasi dengan pesan jelas; rotasi sesi (buat sesi baru, hapus sesi lama bila ada cookie); set cookie; rate limit per IP+email (mis. 5 percobaan gagal/15 menit) dan per IP.
+    - `POST /api/auth/forgot-password` — `{ email }`; selalu respons generik `200`; bila user ada, buat token `reset_password` berlaku 60 menit + kirim email; rate-limited.
+    - `POST /api/auth/reset-password` — `{ token, password }`; validasi token sekali pakai & kedaluwarsa; update `password_hash`, tandai token terpakai, cabut semua sesi user.
+    - `POST /api/auth/change-password` — wajib `requireAuth`, body `{ currentPassword, newPassword }`; verifikasi password lama, update hash, cabut sesi lain selain sesi saat ini.
+  - **Uji:** `npm test` — login sukses set cookie sesuai atribut, password salah generik, verifikasi belum selesai ditolak, rate limit `429` + `Retry-After`, forgot tidak membocorkan email terdaftar, token reset sekali pakai & kedaluwarsa, reset mencabut semua sesi, change-password menolak password lama salah dan mencabut sesi lain, hash tersimpan sebagai argon2id.
+
+## Tahap 2: Isolasi Data per-User pada API Lama
+
+- [ ] **2.1 Scope `items` ke pemilik & helper auth untuk test**
+  - **File:** `backend/src/routes/items.js`, `backend/src/app.js`, `backend/test/helpers/auth.js` (baru), `backend/test/items-isolation.test.js` (baru), test items terkait disesuaikan.
+  - **Detail:** mount `requireAuth` pada `/api/items`. Semua query `GET` (daftar, `search`, filter, sort, paginasi, `X-Total-Count`), `GET /:id`, `POST` (set `user_id = req.user.id`), `PUT`, `PATCH`, `DELETE` (soft & permanen), dan `POST /:id/restore` wajib memfilter `user_id = req.user.id`. Resource milik user lain diperlakukan seperti tidak ada → `404`. Buat helper test `auth.js` untuk membuat user/admin + sesi/cookie login agar test lama ringkas. Bentuk respons item tidak berubah.
+  - **Uji:** `npm test` — user A CRUD normal; user B tidak melihat item A di daftar/pencarian/filter/tag count, mendapat `404` saat `GET/PUT/PATCH/DELETE/restore` id milik A, dan item A tidak berubah setelah percobaan B; tanpa sesi semua endpoint `401`.
+
+- [ ] **2.2 Scope `tags`, autentikasi & rate limit `link-preview`**
+  - **File:** `backend/src/routes/tags.js`, `backend/src/routes/linkPreview.js`, `backend/src/app.js`, `backend/test/tags-isolation.test.js` (baru), `backend/test/linkPreview.test.js` (update).
+  - **Detail:** `GET/PUT/DELETE /api/tags` wajib `requireAuth` dan hanya menghitung/mengubah item milik `req.user.id` (rename/merge/hapus tidak menyentuh item user lain). `GET /api/link-preview` wajib `requireAuth`, tambah rate limit per user/IP (mis. 20 request/menit) → `429`, pertahankan seluruh validasi & proteksi SSRF yang ada. `GET /api/health` tetap publik.
+  - **Uji:** `npm test` — tag user A tidak terlihat/diubah oleh user B, rename/merge/hapus hanya memengaruhi item pemilik, link-preview tanpa sesi `401`, melebihi limit `429`, test SSRF/parser lama tetap lulus.
+
+- [ ] **2.3 Scope backup export/import per-user**
+  - **File:** `backend/src/routes/backup.js`, `backend/src/app.js`, `backend/test/backup.test.js` (update), `backend/test/backup-isolation.test.js` (baru).
+  - **Detail:** mount `requireAuth`; `GET /api/backup/export` hanya mengekspor item milik `req.user.id` (termasuk arsip/sampah), urut `id ASC`; `POST /api/backup/import` validasi tetap semua-atau-tidak-sama-sekali, `mode: replace` hanya menghapus item milik user yang login, `merge` insert dengan `user_id = req.user.id`; abaikan `id` dan `user_id` dari payload; pertahankan timestamp bila valid; transaksi & batas ukuran body tetap. Format backup tetap `{ version: 1, exportedAt, items }` (tanpa data user lain).
+  - **Uji:** `npm test` — export tidak memuat item user lain; replace milik A tidak menghapus/mengubah item B; merge A menambah milik A saja; payload dengan `user_id` user lain diabaikan; impor invalid tidak mengubah data; tanpa sesi `401`.
+
+- [ ] **2.4 Regresi seluruh test backend di bawah autentikasi**
+  - **File:** seluruh `backend/test/*.test.js` yang terdampak, `backend/test/helpers/db.js` bila perlu.
+  - **Detail:** sesuaikan semua suite lama (`items`, `notes`, `patch-item`, `search`, `trash`, `tags`, `backup`, `linkPreview`, `static-pwa`) agar berjalan dengan user terautentikasi; tambah pemeriksaan `401` untuk setiap endpoint terlindungi; pastikan `/api/*` tak dikenal tetap `404` JSON, `/api/health` tetap publik, aset statis & test PWA tetap lulus; tidak ada kebocoran `password_hash` di respons mana pun.
+  - **Uji:** `cd backend && npm test` — seluruh suite lulus, 0 gagal, 0 test dilewati karena auth.
+
+## Tahap 3: Frontend Auth & Pengalaman Multi-User
+
+- [ ] **3.1 Perluas wrapper API frontend untuk auth & penanganan `401`**
+  - **File:** `frontend/js/api.js`.
+  - **Detail:** tambah fungsi `fetchMe`, `login`, `register`, `logout`, `verifyEmail`, `resendVerification`, `forgotPassword`, `resetPassword`, `changePassword`, `fetchInvites`, `createInvite`, `revokeInvite`; semua request memakai `credentials: 'same-origin'` (cookie sesi); error `401` pada endpoint terproteksi memicu handler global `onUnauthorized` (didaftarkan dari `main.js`/`auth.js`) tanpa memicu untuk endpoint auth (login/register/lupa password); pesan error `429` menampilkan pesan ramah (“Terlalu banyak percobaan. Coba lagi beberapa saat lagi.”); pesan error lain tetap Bahasa Indonesia.
+  - **Uji:** `cd frontend && npm run check`; tidak ada pemanggil lama yang rusak; panggilan API lama tetap mengirim ke path yang sama.
+
+- [ ] **3.2 UI layar autentikasi (masuk, daftar via undangan, lupa/reset password, verifikasi)**
+  - **File:** `frontend/index.html`, `frontend/style.css`, `frontend/js/dom.js`, `frontend/js/auth-view.js` (baru).
+  - **Detail:** tambah tampilan auth terpisah dari shell utama (shell aplikasi tersembunyi sampai login) dengan gaya **Arsip Editorial** (kertas, heading serif, hairline, tanpa shadow tebal), tema terang/gelap, dan mobile 320/390 tanpa overflow:
+    - Form **Masuk** (email, password, tautan lupa password, tautan ke daftar).
+    - Form **Daftar** (nama, email, password, konfirmasi password, kode undangan dari `?invite=` yang bisa di-paste; tampilkan pesan bila undangan tidak valid).
+    - Form **Lupa password** & **Reset password** (token dari `?reset=`), form **Verifikasi email** (token dari `?verify=` / status berhasil-gagal).
+    - Semua form Bahasa Indonesia, pesan error inline, status loading (`disabled` + teks “Memproses…”), fokus ke field tidak valid pertama, Enter submit, label/aria jelas, input 16px di mobile.
+    - Tautan/istilah tidak boleh menyebut “lokal”/“single-user”.
+  - **Uji:** `npm run check`; buka tiap tampilan di 320/390/1280 terang & gelap tanpa overflow; keyboard Tab/Escape bekerja; validasi klien dan error server tampil inline; token dari query URL terisi otomatis.
+
+- [ ] **3.3 Controller auth, boot guard & pembersihan state saat logout**
+  - **File:** `frontend/js/auth.js` (baru), `frontend/js/main.js`, `frontend/js/state.js`, `frontend/js/dom.js`, `frontend/sw.js`.
+  - **Detail:** ubah boot `main.js`: tampilkan status memuat → panggil `fetchMe`; bila terautentikasi isi `state.user` lalu inisialisasi modul aplikasi seperti sebelumnya; bila `401` tampilkan layar auth dan **jangan** memuat data/filter aplikasi. Simpan `next` internal (mis. `?next=/` atau query asli) untuk kembali setelah login/verifikasi, validasi hanya path internal (diawali `/`, bukan `//`). Tangani `onUnauthorized`: bersihkan state, tampilkan layar login + toast “Sesi Anda berakhir. Silakan masuk kembali.”. `logout()` memanggil API, mengosongkan cookie sesi, mereset state/DOM, menghapus data pribadi di `localStorage`/`sessionStorage` milik aplikasi (bukan preferensi tema global), menutup dialog yang terbuka, lalu menampilkan layar auth. Sinkronkan logout antar-tab via `BroadcastChannel`/event `storage` bila mudah. Tambahkan `/js/auth.js` & `/js/auth-view.js` ke precache `sw.js` dan naikkan `CACHE_VERSION`.
+  - **Uji:** `npm run check`; muat halaman tanpa sesi → hanya layar login, tidak ada request data `/api/items`; setelah login → shell tampil normal; reload tetap login; sesi dicabut/kedaluwarsa → `401` memicu layar login dan data lama hilang; logout di satu tab mengosongkan sesi di tab lain; precache SW memuat modul baru.
+
+- [ ] **3.4 Menu pengguna, logout & dialog ganti password di header**
+  - **File:** `frontend/index.html`, `frontend/js/header-menu.js`, `frontend/js/dom.js`, `frontend/style.css`, `frontend/js/main.js`, `frontend/sw.js`.
+  - **Detail:** di menu utilitas **Lainnya** (desktop popover, mobile bottom sheet) tambah bagian akun: nama/email pengguna yang login, tombol **Ganti password**, dan tombol **Keluar**. Ganti password membuka dialog baru `#change-password-dialog` (password saat ini, password baru, konfirmasi) dengan validasi, busy state, error inline, sukses toast “Password berhasil diubah.”, focus trap/Escape/klik backdrop/fokus kembali; setelah sukses form dikosongkan. Logout meminta konfirmasi lewat dialog kustom (bukan `window.confirm`) atau tombol dengan busy state, memanggil `logout()`, menampilkan toast “Anda telah keluar.”. Semua ID lama menu dipertahankan; tetap rapi di 320/390. Naikkan versi cache karena HTML/CSS berubah.
+  - **Uji:** `npm run check`; menu menampilkan nama/email; ganti password sukses/gagal dengan jelas; logout bersih dan kembali ke layar masuk; Escape/backdrop/focus trap lulus; terang/gelap dan mobile 320 tanpa overflow.
+
+- [ ] **3.5 UI admin: kelola undangan**
+  - **File:** `frontend/index.html`, `frontend/js/admin-invites.js` (baru), `frontend/js/dom.js`, `frontend/js/main.js`, `frontend/style.css`, `frontend/sw.js`.
+  - **Detail:** tambah tombol **Kelola undangan** di menu utilitas **hanya untuk `state.user.is_admin`** yang membuka dialog `#invites-dialog`. Isi: daftar undangan (email atau “Tanpa email”, status dalam Bahasa Indonesia: Menunggu/Terpakai/Kedaluwarsa/Dicabut, tanggal kedaluwarsa), form buat undangan (email opsional) → setelah sukses tampilkan **tautan undangan sekali tampil** + tombol salin (pakai `copyText`) dan peringatan bahwa tautan tidak ditampilkan lagi; aksi cabut undangan pending dengan konfirmasi inline di baris; busy state, error inline, toast, refresh daftar; dialog aksesibel (focus trap, Escape, backdrop, fokus kembali). Non-admin tidak melihat tombol dan API tetap `403`.
+  - **Uji:** `npm run check`; admin membuat undangan dengan/tanpa email, menyalin tautan, mencabut undangan; non-admin tidak melihat tombol; error jaringan tampil inline; keyboard & mobile 320/390 lulus; modul baru masuk precache dan versi cache naik.
+
+- [ ] **3.6 Bookmarklet lintas login & penyesuaian PWA multi-user**
+  - **File:** `frontend/js/bookmarklet.js`, `frontend/js/main.js`, `frontend/js/auth.js`, `frontend/js/pwa.js`, `frontend/sw.js`, `frontend/index.html` (bila perlu), `frontend/style.css`.
+  - **Detail:** simpan parameter `?add=1&url=…&title=…` (dan parameter filter lain) ke `next` saat pengguna belum login, arahkan ke layar masuk, lalu setelah login/verifikasi buka dialog tambah dengan prefill seperti perilaku v2; validasi URL tetap hanya `http`/`https` dan path internal. Pastikan parameter sensitif tidak bocor di cache. PWA: service worker tetap hanya meng-cache shell/aset statis — **tidak** meng-cache `/api/*` atau respons berisi data pengguna; saat logout tidak ada data pengguna yang tersisa di Cache Storage; saat offline dan belum login tampilkan pesan koneksi yang jelas (bukan data basi); sesuaikan teks banner offline bila perlu; perbarui `PRECACHE_URLS` (semua modul baru) dan `CACHE_VERSION`.
+  - **Uji:** `npm run check`; bookmarklet dari halaman lain saat belum login → login → dialog tambah terbuka terisi URL+judul; saat sudah login langsung terbuka; cache SW tidak berisi `/api/*`/data pengguna (cek DevTools/Playwright); offline menampilkan shell + pesan yang benar; desktop & mobile 390/320 tanpa error console.
+
+## Tahap 4: Hardening Keamanan
+
+- [ ] **4.1 CSRF/Origin check, security headers & CSP tanpa inline script**
+  - **File:** `backend/src/app.js`, `backend/src/security.js` (baru), `frontend/index.html`, `frontend/js/theme-init.js` (baru), `frontend/sw.js`, `backend/test/security-headers.test.js` (baru).
+  - **Detail:** pindahkan skrip tema inline di `<head>` ke file eksternal kecil `frontend/js/theme-init.js` (dimuat blocking sebelum CSS/body agar tidak flash tema; masuk precache `sw.js` + naikkan versi). Tambah middleware keamanan di Express: `Content-Security-Policy` ketat (`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`; audit bila ada atribut `style`/inline handler yang perlu disesuaikan), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, dan `Strict-Transport-Security` saat production. Tambah pemeriksaan `Origin`/`Referer` untuk request non-GET/HEAD/OPTIONS ke `/api/*` (tolak `403` bila origin tidak sesuai `APP_BASE_URL` di production). CORS tetap nonaktif untuk mode single-origin produksi. Pastikan aset statis, service worker, manifest, font, dan API tetap berjalan.
+  - **Uji:** `npm test` — header keamanan hadir di respons HTML & API, tidak ada `unsafe-inline` di CSP, POST lintas-origin ditolak `403`, request same-origin lolos; `npm run check`; tema tetap tanpa flash dan dimuat saat offline; tidak ada error console/CSP di browser.
+
+- [ ] **4.2 Konfigurasi produksi, healthcheck DB & pengerasan sesi/server**
+  - **File:** `backend/src/config.js`, `backend/src/app.js`, `backend/src/server.js`, `backend/src/db.js`, `backend/src/auth/session.js`, `backend/src/auth/mailer.js`, `backend/.env.example`, `backend/test/config.test.js` (baru), `backend/test/health.test.js` (baru/update).
+  - **Detail:** finalisasi validasi config: di production wajib `APP_BASE_URL` ber-`https`, `COOKIE_SECURE=true`, SMTP lengkap kecuali `MAIL_TRANSPORT=json` untuk test, `TRUST_PROXY` valid (boolean/angka), `SESSION_TTL_DAYS` angka wajar; jangan pernah mencetak secret saat error. `GET /api/health` memeriksa koneksi DB: `200 { "status": "ok", "db": "ok" }` atau `503 { "status": "error", "db": "down" }` (tetap publik, tanpa detail internal). Server: hormati `trust proxy`, tutup server + pool saat SIGINT/SIGTERM, jadwalkan pembersihan berkala sesi/token kedaluwarsa (interval `.unref()`), tangani error pool. Handler error global tidak membocorkan stack/query/secret ke klien; log error tanpa token/password/cookie. `mailer.js` memastikan koneksi SMTP aman (TLS bila tersedia) dan error pengiriman tidak membuat endpoint bocor detail.
+  - **Uji:** `npm test` — validasi config menolak kombinasi tidak aman di production, health `200` saat DB hidup dan `503` saat koneksi DB diputus/disimulasikan, pembersihan sesi kedaluwarsa bekerja, graceful shutdown menutup pool, error 500 tidak memuat stack.
+
+- [ ] **4.3 Audit & test keamanan auth end-to-end (backend)**
+  - **File:** `backend/test/auth-security.test.js` (baru), `backend/test/idor.test.js` (baru), pembaruan kecil pada modul yang ditemukan bermasalah.
+  - **Detail:** verifikasi otomatis untuk seluruh daftar `SECURITY.md`: session fixation (login membuat token sesi baru), sesi kedaluwarsa/dicabut/di-logout ditolak, cookie `HttpOnly`/`SameSite`/`Secure` di production, rate limit login/forgot/resend/register/link-preview `429` + `Retry-After`, pesan generik login/forgot/resend (tidak membocorkan akun), token reset/verifikasi/undangan sekali pakai & kedaluwarsa, undangan terikat email tidak bisa dipakai email lain, reset password mencabut semua sesi, change-password mencabut sesi lain, tidak ada `password_hash`/`token_hash` di respons/log, Origin salah ditolak, dan uji IDOR menyeluruh semua endpoint item/tag/backup untuk dua user. Perbaiki temuan yang muncul.
+  - **Uji:** `cd backend && npm test` — seluruh test keamanan & IDOR lulus; tinjau manual checklist `SECURITY.md` sebelum lanjut deployment.
+
+## Tahap 5: Deployment VPS (Docker Compose + Caddy)
+
+- [ ] **5.1 Dockerfile produksi & urutan migrasi/bootstrap aman**
+  - **File:** `backend/Dockerfile`, `backend/docker-entrypoint.sh` (baru), `backend/package.json`, `.dockerignore`.
+  - **Detail:** sesuaikan image produksi (node:22 alpine atau slim; pastikan `argon2` native terpasang dengan benar — prebuilt atau build stage dengan toolchain lalu prune), jalankan sebagai user non-root (`node`), hanya dependency produksi (`npm ci --omit=dev`), salin `src`, `migrations`, `scripts`, dan `frontend`, set `NODE_ENV=production`, tambah `HEALTHCHECK` ke `/api/health`. Buat entrypoint yang menunggu/tolerant terhadap DB (compose healthcheck), lalu menjalankan urutan aman: migrasi sampai `005_multiuser_auth` → `node scripts/bootstrap-admin.js` (idempoten; membuat admin + backfill data lama; bila admin sudah ada/env kosong lanjut) → migrasi `006` ke atas → `exec node src/server.js`. Tambah script npm terkait bila perlu. Pastikan image dapat dibangun dan container berjalan tanpa root.
+  - **Uji:** `docker build` sukses; jalankan container dengan DB kosong dan dengan DB berskema lama berisi item → 005, bootstrap, 006, server hidup; cek proses bukan root dan `/api/health` merespons.
+
+- [ ] **5.2 Compose produksi + Caddy HTTPS**
+  - **File:** `docker-compose.prod.yml` (baru), `Caddyfile` (baru), `.env.production.example` (baru), `.dockerignore` (update bila perlu).
+  - **Detail:** compose produksi berisi service `db` (Postgres 16, volume persisten, healthcheck `pg_isready`, **tanpa** `ports` publik), `backend` (build Dockerfile, `env_file`, `PGHOST=db`, `depends_on: service_healthy`, `expose: 3000`, tanpa port host, restart unless-stopped), dan `caddy` (image `caddy:2-alpine`, publish `80:80` & `443:443`, volume `caddy_data`/`caddy_config`, `Caddyfile`, `depends_on: backend`). `Caddyfile` memakai domain dari env (`{$DOMAIN}`), `reverse_proxy backend:3000`, HTTPS otomatis, kompresi. Contoh env produksi memuat `DOMAIN`, `APP_BASE_URL=https://...`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, `POSTGRES_*`, `ADMIN_EMAIL`/`ADMIN_PASSWORD` (hanya bootstrap), SMTP, `MAIL_FROM`. Jangan menaruh secret nyata di repo. Dokumentasikan firewall: hanya 22 (dibatasi), 80, 443 terbuka; port 5432 & 3000 tidak dipublikasikan.
+  - **Uji:** `docker compose -f docker-compose.prod.yml config` valid; smoke test lokal dengan domain/host uji (atau override) — Caddy meneruskan HTTPS, cookie `Secure` terpasang, backend & DB sehat; `docker compose ps` semua service healthy.
+
+- [ ] **5.3 Env pengembangan lokal & pembaruan `docker-compose.yml`**
+  - **File:** `docker-compose.yml`, `backend/.env.example`, `README.md` (bagian menjalankan lokal).
+  - **Detail:** perbarui `.env.example` dengan seluruh variabel V3 (nilai aman untuk dev: `COOKIE_SECURE=false` di localhost, `APP_BASE_URL=http://localhost:3000`, SMTP dev opsional/Mailpit, `ADMIN_EMAIL`/`ADMIN_PASSWORD`). Sesuaikan compose pengembangan agar backend menjalankan entrypoint yang sama (migrasi → bootstrap → server) dan tetap bisa dipakai tanpa Caddy. Dokumentasikan di README cara lokal: siapkan `.env`, jalankan DB/compose, bootstrap admin pertama, opsi Mailpit untuk menangkap email di dev, lalu buka `http://localhost:3000` dan login sebagai admin. Pastikan alur pengembangan tidak memaksa HTTPS.
+  - **Uji:** `docker compose config`; jalankan lokal sesuai README dari DB kosong → admin dibuat → bisa login → buat undangan → daftar user kedua; email dev tertangkap Mailpit/mock; `npm test` & `npm run check` tetap lulus.
+
+- [ ] **5.4 Dokumentasi deployment, backup & operasional (`DEPLOY.md`)**
+  - **File:** `DEPLOY.md` (baru), `README.md`, `SPEC.md`, `AGENTS.md`.
+  - **Detail:** tulis panduan lengkap Bahasa Indonesia: persiapan VPS & domain/DNS, instalasi Docker, konfigurasi provider SMTP (SPF/DKIM/DMARC, `MAIL_FROM`), menyiapkan `.env` produksi, perintah deploy pertama (`docker compose -f docker-compose.prod.yml up -d --build`), membuat/memeriksa admin, membuat undangan pertama, alur update/deploy berikutnya, migrasi & rollback, melihat log, healthcheck, hardening SSH/firewall. Sertakan prosedur **backup database** (`pg_dump` terjadwal via cron + salinan offsite) dan **restore** yang sudah diuji, serta troubleshooting umum (email tidak masuk, 502, cookie tidak tersetel, HTTPS gagal). Perbarui README (bagian fitur online, tautan ke `DEPLOY.md`, catatan keamanan) dan SPEC (deployment). Jangan menaruh kredensial nyata di dokumen.
+  - **Uji:** ikuti panduan dari nol di lingkungan uji/VPS bila memungkinkan; verifikasi perintah backup menghasilkan file dan restore ke DB bersih memulihkan data (termasuk user & item); review kelengkapan tautan dokumentasi.
+
+## Tahap 6: QA, E2E Otomatis & CI
+
+- [ ] **6.1 Perbarui CI backend untuk suite V3**
+  - **File:** `.github/workflows/ci.yml`, `backend/test/setup-db.js`, konfigurasi test lain bila perlu.
+  - **Detail:** pastikan CI menjalankan seluruh suite backend V3 (`auth`, `invites`, `isolasi`, `security`) dengan env test yang benar (`NODE_ENV=test`, `MAIL_TRANSPORT=json`, `APP_BASE_URL=http://localhost:3000`, `COOKIE_SECURE=false`, dsb.) dan PostgreSQL service; setup DB test membuat skema `001`–`006`; pertahankan job `frontend-check`. Tambah langkah CI untuk memvalidasi `docker compose -f docker-compose.prod.yml config` bila memungkinkan. Pastikan tidak ada test yang bergantung jaringan/SMTP nyata.
+  - **Uji:** workflow CI lulus di push/PR; `cd backend && npm test` dan `cd frontend && npm run check` lulus lokal dengan env yang sama.
+
+- [ ] **6.2 Siapkan Playwright E2E + alur auth & undangan (termasuk Mailpit)**
+  - **File:** folder `e2e/` (baru: `package.json`, `playwright.config.js`, `fixtures/`, `tests/auth.spec.js`), `.github/workflows/ci.yml` (job baru `e2e`), skrip pendukung seed/reset DB.
+  - **Detail:** siapkan Playwright (Chromium) sebagai devDependency di folder `e2e/` (bukan dependency runtime aplikasi) dan jalankan di CI dengan service Postgres + **Mailpit** (SMTP `1025`, API `8025`) untuk menangkap email. Skrip E2E menyalakan server Express + DB test bersih, bootstrap admin. Skenario: admin login → buat undangan (dengan email) → tautan undangan disalin → buka di konteks browser baru → daftar → ambil email verifikasi dari Mailpit → verifikasi → login → logout; lupa password → ambil email reset dari Mailpit → reset → login dengan password baru; ganti password; akses halaman saat belum login menampilkan layar masuk dan tidak memuat data; parameter `?add=...` bookmarklet dipertahankan melewati login dan membuka dialog tambah terisi.
+  - **Uji:** `npm run test:e2e` lokal & CI lulus; 0 error console tak terduga; email benar-benar tertangkap Mailpit; screenshot kegagalan tersimpan sebagai artifact CI.
+
+- [ ] **6.3 E2E isolasi multi-user, PWA, mobile & regresi v1–v2**
+  - **File:** `e2e/tests/isolation.spec.js`, `e2e/tests/pwa-multi-user.spec.js`, `e2e/tests/regression.spec.js`, `.github/workflows/ci.yml` (bila perlu update).
+  - **Detail:** skenario:
+    - **Isolasi:** user A membuat bookmark & snippet (tag, favorit, arsip, sampah); user B login di konteks terpisah melihat daftar kosong, tidak menemukan item A lewat UI maupun request ID langsung (`404`); export A tidak memuat item B; import `replace` A tidak memengaruhi B.
+    - **PWA & cache:** service worker mengontrol halaman, `Cache Storage` hanya berisi aset shell dan **tidak** berisi `/api/*`/data pengguna; logout tidak menyisakan data pribadi; offline menampilkan shell + pesan koneksi yang benar dan setelah online/login data kembali normal; banner pembaruan & tombol pasang tetap berfungsi.
+    - **Responsif & tema:** login, daftar, undangan, dialog ganti password, dan aplikasi utama di 1280/768/390/320 terang & gelap tanpa overflow horizontal; dialog fokus/Escape/backdrop.
+    - **Regresi:** CRUD, pencarian FTS, filter/URL, sort, paginasi, manajemen tag, trash/restore/hapus permanen, backup merge/replace, bookmarklet, shortcut keyboard, dan fitur v1–v2 lain di bawah sesi login.
+  - **Uji:** seluruh spec E2E lulus lokal & CI; 0 error JavaScript tak terduga; artifact screenshot/video untuk kegagalan.
+
+- [ ] **6.4 QA menyeluruh, dokumentasi final & laporan QA V5**
+  - **File:** `SPEC.md`, `README.md`, `AGENTS.md`, `TASK.md`, `QA-REPORT-V5.md` (baru).
+  - **Detail:** perbarui `SPEC.md` dengan hasil akhir (endpoint, env, deployment, security), `README.md` (ringkasan V3, cara cepat lokal & produksi, tautan `DEPLOY.md`, keamanan), `AGENTS.md` (status tahap V3 selesai, aturan baru), centang seluruh task V3 di `TASK.md` setelah lulus. Tulis `QA-REPORT-V5.md` berisi: jumlah test backend & E2E, hasil verifikasi header/CSP/cookie/rate limit/IDOR, hasil uji deploy produksi lokal (compose + Caddy + HTTPS/cookie Secure) atau batasannya, backup/restore, tema & mobile 320/390, PWA cache bersih, 0 error JavaScript, `npm test` dan `npm run check` lulus, serta keterbatasan (mis. email diuji via Mailpit/mock, belum diuji dengan provider SMTP nyata/domain produksi nyata). Simpan screenshot QA baru di folder terpisah (mis. `screenshots/qa-v5/`) dan **jangan menimpa laporan QA lama** (`QA-REPORT.md`–`QA-REPORT-V4.md`).
+  - **Uji:** seluruh test backend, `frontend npm run check`, dan E2E lulus; live smoke test lokal & compose produksi; review dokumen tidak ada pernyataan “single-user lokal” yang masih berlaku untuk V3.
