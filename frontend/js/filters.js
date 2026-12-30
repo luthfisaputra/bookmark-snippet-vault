@@ -344,6 +344,20 @@ export function setTagFilter(tag) {
   renderSheetTagOptions();
 }
 
+// Reset filter untuk transisi akun tanpa memicu request data baru.
+export function resetFiltersForSession() {
+  window.clearTimeout(searchTimer);
+  searchTimer = undefined;
+  closeTagPopover();
+  resetFiltersState();
+  tagPopoverSearch.value = '';
+  tagOptions.replaceChildren();
+  tagPopoverEmpty.textContent = '';
+  tagPopoverEmpty.hidden = true;
+  tagPopoverSearchWrap.hidden = true;
+  syncFilterControls();
+}
+
 export function applyFiltersFromUrl() {
   window.clearTimeout(searchTimer);
   state.filters = readFiltersFromUrl();

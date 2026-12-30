@@ -426,6 +426,19 @@ function resetFormState() {
   renderTagSuggestions();
 }
 
+// Kosongkan draf form dan dialog tambah/edit saat sesi berakhir.
+export function resetItemFormForSession() {
+  if (itemDialog.open) {
+    itemDialog.close();
+  }
+
+  state.isSaving = false;
+  itemSubmit.disabled = false;
+  itemCancel.disabled = false;
+  itemDialogClose.disabled = false;
+  resetFormState();
+}
+
 export function openAddDialog(prefill = null) {
   if (itemDialog.open) return;
 
@@ -533,6 +546,7 @@ async function saveItem(event) {
   if (!item) return;
 
   const isEdit = state.editingItemId !== null;
+  const sessionEpoch = state.sessionEpoch;
 
   state.isSaving = true;
   itemSubmit.disabled = true;
@@ -548,6 +562,8 @@ async function saveItem(event) {
       await createItem(item);
     }
 
+    if (sessionEpoch !== state.sessionEpoch) return;
+
     itemDialog.close();
     resetFormState();
     showToast(
@@ -557,6 +573,8 @@ async function saveItem(event) {
     refreshTagMeta();
     focusItemsHeading();
   } catch (error) {
+    if (sessionEpoch !== state.sessionEpoch) return;
+
     if (error instanceof TypeError) {
       showFormError(
         'Tidak dapat terhubung ke server. Pastikan backend berjalan lalu coba lagi.',
@@ -567,12 +585,14 @@ async function saveItem(event) {
       );
     }
   } finally {
-    state.isSaving = false;
-    itemSubmit.disabled = false;
-    itemCancel.disabled = false;
-    itemDialogClose.disabled = false;
-    itemSubmit.textContent =
-      state.editingItemId !== null ? 'Simpan perubahan' : 'Tambahkan item';
+    if (sessionEpoch === state.sessionEpoch) {
+      state.isSaving = false;
+      itemSubmit.disabled = false;
+      itemCancel.disabled = false;
+      itemDialogClose.disabled = false;
+      itemSubmit.textContent =
+        state.editingItemId !== null ? 'Simpan perubahan' : 'Tambahkan item';
+    }
   }
 }
 

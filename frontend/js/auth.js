@@ -551,25 +551,36 @@ async function enterApp(user) {
   }
 }
 
-function leaveApp(message = SESSION_EXPIRED_MESSAGE) {
+function leaveApp(
+  message = SESSION_EXPIRED_MESSAGE,
+  { variant = 'error' } = {},
+) {
   getElements();
   currentUser = null;
   pendingResetToken = '';
+  setOnUnauthorized(null);
   closeOpenDialogs();
   clearSensitiveUi();
   lockApp();
   clearAllAuthAlerts();
   setView('login');
-  setAlert(els.loginError, message, 'error');
-  callbacks.onUnauthenticated?.();
+  setAlert(els.loginError, message, variant === 'success' ? 'success' : 'error');
+  callbacks.onUnauthenticated?.(message, variant);
 }
 
-export function handleUnauthorized(message = SESSION_EXPIRED_MESSAGE) {
+export function handleUnauthorized(
+  message = SESSION_EXPIRED_MESSAGE,
+  options = {},
+) {
+  // Abaikan 401 susulan dari request lama setelah sesi sudah ditutup agar
+  // tidak membersihkan form login yang sedang diisi pengguna.
+  if (!currentUser) return;
+
   const text =
     typeof message === 'string' && message.trim()
       ? message.trim()
       : SESSION_EXPIRED_MESSAGE;
-  leaveApp(text);
+  leaveApp(text, options);
 }
 
 async function processVerification(token, sequence) {

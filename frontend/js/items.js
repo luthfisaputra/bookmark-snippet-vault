@@ -894,6 +894,23 @@ export function renderLoadingState() {
   itemsList.append(fragment);
 }
 
+// Bersihkan daftar, request, dan state internal item saat sesi berakhir.
+export function resetItemsForSession() {
+  if (itemsAbortController) {
+    itemsAbortController.abort();
+    itemsAbortController = null;
+  }
+
+  closeCardMenu();
+  currentItems = [];
+  currentTotal = 0;
+  loadMoreInFlight = false;
+  itemsList.replaceChildren();
+  itemsList.removeAttribute('aria-busy');
+  resetLoadMoreUi();
+  setItemsStatus('Memuat item…');
+}
+
 // Item list & states
 export function focusItemsHeading() {
   itemsHeading.focus();

@@ -8,6 +8,14 @@ export function initTags({ onTagMetaChange: handler } = {}) {
   onTagMetaChange = handler ?? null;
 }
 
+// Batalkan request lama dan kosongkan metadata tag antar-sesi.
+export function resetTagMetaForSession() {
+  tagMetaRequestId += 1;
+  state.tagCounts = [];
+  state.knownTags = [];
+  state.tagMetaStatus = 'loading';
+}
+
 export async function refreshTagMeta() {
   const requestId = ++tagMetaRequestId;
 

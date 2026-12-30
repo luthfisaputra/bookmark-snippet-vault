@@ -13,6 +13,7 @@ import {
   importSubmit,
 } from './dom.js';
 import { exportBackup, importBackup } from './api.js';
+import { state } from './state.js';
 import { showToast } from './ui.js';
 import { addBackdropClose, trapDialogFocus } from './dialogs.js';
 import { fetchItems, focusItemsHeading } from './items.js';
@@ -74,10 +75,12 @@ function setExportBusy(isBusy) {
 async function handleExport() {
   if (isExporting) return;
 
+  const sessionEpoch = state.sessionEpoch;
   setExportBusy(true);
 
   try {
     const data = await exportBackup();
+    if (sessionEpoch !== state.sessionEpoch) return;
 
     if (!data || typeof data !== 'object' || !Array.isArray(data.items)) {
       throw new Error('Format backup dari server tidak valid.');
@@ -86,12 +89,16 @@ async function handleExport() {
     downloadJson(data, `vault-backup-${formatDateStamp()}.json`);
     showToast('Backup berhasil diekspor.');
   } catch (error) {
+    if (sessionEpoch !== state.sessionEpoch) return;
+
     showToast(
       getErrorMessage(error, 'Gagal mengekspor backup. Coba lagi.'),
       'error',
     );
   } finally {
-    setExportBusy(false);
+    if (sessionEpoch === state.sessionEpoch) {
+      setExportBusy(false);
+    }
   }
 }
 
@@ -225,11 +232,14 @@ async function handleImportSubmit(event) {
 
   const mode = getSelectedImportMode();
   const items = parsed.items;
+  const sessionEpoch = state.sessionEpoch;
 
   setImportBusy(true);
 
   try {
     const result = await importBackup({ mode, items });
+    if (sessionEpoch !== state.sessionEpoch) return;
+
     const importedCount = Number(result?.imported);
     const imported = Number.isFinite(importedCount)
       ? importedCount
@@ -241,11 +251,27 @@ async function handleImportSubmit(event) {
     refreshTagMeta();
     fetchItems();
   } catch (error) {
+    if (sessionEpoch !== state.sessionEpoch) return;
+
     showImportError(
       getErrorMessage(error, 'Gagal mengimpor backup. Coba lagi.'),
     );
     setImportBusy(false);
     importSubmit.focus();
+  }
+}
+
+// Kembalikan dialog & tombol backup ke kondisi awal saat sesi berakhir.
+export function resetBackupForSession() {
+  isExporting = false;
+  isImporting = false;
+  importTrigger = null;
+  focusHeadingOnClose = false;
+  setExportBusy(false);
+  resetImportDialog();
+
+  if (importDialog?.open) {
+    importDialog.close();
   }
 }
 

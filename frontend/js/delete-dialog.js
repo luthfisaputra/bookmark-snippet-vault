@@ -91,6 +91,7 @@ async function confirmDeleteItem() {
   const mode = state.pendingDeleteMode;
   const permanent = mode === 'permanent';
   const config = getDeleteModeConfig(mode);
+  const sessionEpoch = state.sessionEpoch;
 
   state.isDeleting = true;
   setDeleteDialogBusy(true, mode);
@@ -101,6 +102,7 @@ async function confirmDeleteItem() {
 
   try {
     await deleteItem(item.id, { permanent });
+    if (sessionEpoch !== state.sessionEpoch) return;
 
     state.pendingDeleteItem = null;
     deleteDialog.close();
@@ -109,6 +111,8 @@ async function confirmDeleteItem() {
     refreshTagMeta();
     focusItemsHeading();
   } catch (error) {
+    if (sessionEpoch !== state.sessionEpoch) return;
+
     if (error?.status === 404) {
       state.pendingDeleteItem = null;
       deleteDialog.close();
@@ -127,11 +131,13 @@ async function confirmDeleteItem() {
       deleteError.hidden = false;
     }
   } finally {
-    state.isDeleting = false;
-    setDeleteDialogBusy(false, mode);
+    if (sessionEpoch === state.sessionEpoch) {
+      state.isDeleting = false;
+      setDeleteDialogBusy(false, mode);
 
-    if (showInlineError && deleteDialog.open) {
-      deleteCancel.focus();
+      if (showInlineError && deleteDialog.open) {
+        deleteCancel.focus();
+      }
     }
   }
 }

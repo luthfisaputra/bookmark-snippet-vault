@@ -407,6 +407,7 @@ async function submitRename(oldTag, input) {
     newKey !== key &&
     state.tagCounts.some((entry) => getTagKey(entry.tag) === newKey);
 
+  const sessionEpoch = state.sessionEpoch;
   setRowError(key, '');
   editingDraft = input.value;
   busyKey = key;
@@ -415,6 +416,7 @@ async function submitRename(oldTag, input) {
 
   try {
     await renameTag(oldTag, newName);
+    if (sessionEpoch !== state.sessionEpoch) return;
 
     applyTagChangeToActiveFilter(oldTag, newName);
     editingKey = null;
@@ -436,6 +438,7 @@ async function submitRename(oldTag, input) {
       focusAfterOperation(newKey);
     }
   } catch (error) {
+    if (sessionEpoch !== state.sessionEpoch) return;
     busyKey = null;
     busyAction = null;
     const message = getErrorMessage(
@@ -458,6 +461,7 @@ async function confirmDelete(tag) {
   if (busyKey) return;
 
   const key = getTagKey(tag);
+  const sessionEpoch = state.sessionEpoch;
   setRowError(key, '');
   busyKey = key;
   busyAction = 'delete';
@@ -465,6 +469,7 @@ async function confirmDelete(tag) {
 
   try {
     await removeTag(tag);
+    if (sessionEpoch !== state.sessionEpoch) return;
 
     applyTagChangeToActiveFilter(tag, '');
     confirmingKey = null;
@@ -481,6 +486,7 @@ async function confirmDelete(tag) {
       focusAfterOperation(null);
     }
   } catch (error) {
+    if (sessionEpoch !== state.sessionEpoch) return;
     busyKey = null;
     busyAction = null;
     const message = getErrorMessage(error, 'Gagal menghapus tag. Coba lagi.');
@@ -499,6 +505,27 @@ async function confirmDelete(tag) {
 export function syncTagManagerList() {
   if (tagManagerDialog.open) {
     renderTagManagerList();
+  }
+}
+
+// Bersihkan state internal dialog kelola tag saat sesi berakhir.
+export function resetTagManagerForSession() {
+  editingKey = null;
+  editingDraft = '';
+  confirmingKey = null;
+  busyKey = null;
+  busyAction = null;
+  restorePopoverOnClose = false;
+  rowErrors.clear();
+
+  if (tagManagerDialog?.open) {
+    tagManagerDialog.close();
+  }
+
+  tagManagerList?.replaceChildren();
+  if (tagManagerEmpty) {
+    tagManagerEmpty.textContent = '';
+    tagManagerEmpty.hidden = true;
   }
 }
 

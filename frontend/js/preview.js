@@ -152,6 +152,10 @@ export function detectVideoHint(urlString, platform) {
   return null;
 }
 
+export function clearPreviewCacheForSession() {
+  linkPreviewCache.clear();
+}
+
 export function getLinkPreview(url, { retryFailed = false } = {}) {
   const cached = linkPreviewCache.get(url);
 
