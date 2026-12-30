@@ -169,7 +169,8 @@ function parseImportInput(body) {
 router.get('/export', async (req, res) => {
   try {
     const result = await pool.query(
-      'SELECT * FROM vault_items ORDER BY id ASC',
+      'SELECT * FROM vault_items WHERE user_id = $1 ORDER BY id ASC',
+      [req.user.id],
     );
 
     return res.json({
@@ -196,15 +197,18 @@ router.post('/import', async (req, res) => {
     await client.query('BEGIN');
 
     if (mode === 'replace') {
-      await client.query('TRUNCATE TABLE vault_items RESTART IDENTITY');
+      await client.query('DELETE FROM vault_items WHERE user_id = $1', [
+        req.user.id,
+      ]);
     }
 
     for (const item of items) {
       await client.query(
         `INSERT INTO vault_items
-           (title, type, content, tags, favorite, archived, language, notes, created_at, updated_at, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+           (user_id, title, type, content, tags, favorite, archived, language, notes, created_at, updated_at, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         [
+          req.user.id,
           item.title,
           item.type,
           item.content,
