@@ -8,6 +8,7 @@ const linkPreviewRouter = require('./routes/linkPreview');
 const backupRouter = require('./routes/backup');
 const authRouter = require('./routes/auth');
 const invitesRouter = require('./routes/invites');
+const { requireAuth } = require('./middleware/requireAuth');
 
 const app = express();
 
@@ -22,7 +23,7 @@ if (config.corsOrigins.length > 0) {
 
 app.use(express.json({ limit: '2mb' }));
 
-app.use('/api/items', itemsRouter);
+app.use('/api/items', requireAuth, itemsRouter);
 app.use('/api/tags', tagsRouter);
 app.use('/api/link-preview', linkPreviewRouter);
 app.use('/api/backup', backupRouter);
