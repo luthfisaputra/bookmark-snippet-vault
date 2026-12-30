@@ -424,17 +424,17 @@
 
 ## Tahap 0: Spesifikasi, Aturan & Model Ancaman
 
-- [ ] **0.1 Perbarui `SPEC.md` untuk scope V3**
+- [x] **0.1 Perbarui `SPEC.md` untuk scope V3**
   - **File:** `SPEC.md`.
   - **Detail:** ganti pernyataan “single-user lokal” menjadi aplikasi online multi-user yang dapat di-deploy; dokumentasikan alur auth (invite-only, verifikasi email, login, lupa/reset password, ganti password, logout, peran admin), tabel baru (`users`, `sessions`, `invites`, `auth_tokens`), kolom `vault_items.user_id`, daftar endpoint `/api/auth/*` dan `/api/invites/*`, aturan semua endpoint lama wajib autentikasi dan ter-scope user, arsitektur deployment VPS + Docker Compose + Caddy, serta daftar di luar scope (sharing publik, kolaborasi realtime, sinkronisasi offline tulis, OAuth/social login, 2FA, multi-tenant organisasi).
   - **Uji:** review dokumen; tidak ada kontradiksi “tanpa login”/“single-user” yang tersisa di `SPEC.md`.
 
-- [ ] **0.2 Perbarui `AGENTS.md` dan ringkasan produk di `README.md`**
+- [x] **0.2 Perbarui `AGENTS.md` dan ringkasan produk di `README.md`**
   - **File:** `AGENTS.md`, `README.md`.
   - **Detail:** perbarui konteks project (V3 online multi-user dengan auth), aturan kerja baru (semua query item wajib `user_id`, route baru wajib `requireAuth`, dependency yang diizinkan `argon2` dan `nodemailer`, pelanggaran isolasi data dianggap bug kritis), struktur folder baru (`backend/src/auth/`, `backend/src/middleware/`, `backend/scripts/`), dan catatan bahwa tahap aktif adalah V3. Di `README.md`, sesuaikan deskripsi fitur dan tautan bagian baru (belum perlu detail deploy).
   - **Uji:** review dokumen; instruksi lama yang bertentangan (tanpa auth/tanpa login) sudah tidak ada.
 
-- [ ] **0.3 Buat dokumen model ancaman & checklist keamanan (`SECURITY.md`)**
+- [x] **0.3 Buat dokumen model ancaman & checklist keamanan (`SECURITY.md`)**
   - **File:** `SECURITY.md` (baru).
   - **Detail:** tulis aset yang dilindungi (item, kredensial, sesi, token undangan/reset), aktor (anonim, user biasa, admin, penyerang), dan ancaman utama: IDOR/kebocoran antar-user, pencurian sesi/cookie, session fixation, CSRF, brute force/login abuse, enumerasi email, XSS, SSRF pada `link-preview`, penyalahgunaan import/export, kebocoran token di log, secret di repo, serta risiko deployment (port DB terbuka, tanpa HTTPS). Sertakan checklist mitigasi yang akan diverifikasi di Tahap 4 dan 6, serta kebijakan rotasi/backup DB.
   - **Uji:** review dokumen; setiap ancaman memiliki mitigasi yang jelas dan dapat diuji.
@@ -444,7 +444,7 @@
 > **Catatan urutan migrasi:** migrasi `005` menambah `user_id` masih nullable agar data lama bisa di-backfill; `bootstrap-admin` membuat admin pertama dan mengisi `user_id` data lama; migrasi `006` baru memasang `NOT NULL`. Database baru/kosong aman menjalankan `005` → `006`; database lama wajib menjalankan bootstrap di antara keduanya (diotomatiskan di skrip deploy Tahap 5).
 
 ### 1A. Skema & utilitas auth
-- [ ] **1.1 Migrasi skema multi-user (`005` & `006`)**
+- [x] **1.1 Migrasi skema multi-user (`005` & `006`)**
   - **File:** `backend/migrations/005_multiuser_auth.js` (baru), `backend/migrations/006_user_id_not_null.js` (baru).
   - **Detail:** `005` membuat tabel:
     - `users` — `id SERIAL PRIMARY KEY`, `email VARCHAR(254) NOT NULL UNIQUE` (disimpan lowercase), `password_hash TEXT NOT NULL`, `display_name VARCHAR(80) NOT NULL`, `is_admin BOOLEAN NOT NULL DEFAULT false`, `email_verified_at TIMESTAMPTZ NULL`, `created_at`, `updated_at` + trigger `updated_at`.
@@ -454,7 +454,7 @@
     - Tambah `vault_items.user_id INTEGER NULL REFERENCES users(id) ON DELETE CASCADE` di `005`, beserta index `(user_id, deleted_at, created_at DESC)`, `(user_id, favorite)`, `(user_id, archived)`, `(user_id, type)`; index GIN tag & `search_vector` tetap dipertahankan. `006` mengubah `user_id` menjadi `NOT NULL` (down: kembalikan nullable). Sertakan down migration yang bersih.
   - **Uji:** `cd backend && npm test` (database test kosong lolos `005`→`006`); uji manual `migrate:up`/`migrate:down` bolak-balik di database sekali pakai; pastikan index dan FK terbentuk.
 
-- [ ] **1.2 Utilitas auth, konfigurasi baru & skrip bootstrap admin**
+- [x] **1.2 Utilitas auth, konfigurasi baru & skrip bootstrap admin**
   - **File:** `backend/package.json`, `backend/src/config.js`, `backend/src/auth/password.js`, `backend/src/auth/tokens.js`, `backend/src/auth/cookies.js`, `backend/src/auth/mailer.js`, `backend/src/auth/validate.js`, `backend/scripts/bootstrap-admin.js` (semua modul baru kecuali config/package), `backend/.env.example`.
   - **Detail:** pasang dependency `argon2` dan `nodemailer`. Buat helper:
     - `password.js` — `hashPassword` (argon2id, parameter aman mis. memoryCost 19456/timeCost 2/parallelism 1) dan `verifyPassword`.
@@ -467,22 +467,22 @@
   - **Uji:** unit test hash/verify password, token unik & hash, parser cookie, validasi email/password; test config invalid gagal; test bootstrap di DB test (admin dibuat, item lama ter-backfill, jalan dua kali tidak duplikat); `npm test` lama tetap lulus setelah setup test memakai bootstrap yang sesuai.
 
 ### 1B. Sesi & endpoint autentikasi
-- [ ] **1.3 Manajemen sesi, middleware `requireAuth`, `GET /api/auth/me` & logout**
+- [x] **1.3 Manajemen sesi, middleware `requireAuth`, `GET /api/auth/me` & logout**
   - **File:** `backend/src/auth/session.js` (baru), `backend/src/middleware/requireAuth.js` (baru), `backend/src/routes/auth.js` (baru), `backend/src/app.js`, `backend/test/auth-session.test.js` (baru).
   - **Detail:** `session.js` — `createSession(userId)` membuat token baru + simpan hash + `expires_at`, `findUserBySession(token)` join `users` dan cek belum kedaluwarsa, `revokeSession(token)`, `revokeUserSessions(userId, { exceptToken })`, `deleteExpiredSessions()`; perbarui `last_seen_at` secara hemat. `requireAuth` membaca cookie, memvalidasi sesi, mengisi `req.user = { id, email, display_name, is_admin, email_verified_at }` dan `req.sessionTokenHash`; gagal → `401 { "error": "Autentikasi diperlukan." }`. Route `GET /api/auth/me` mengembalikan user (tanpa `password_hash`), `POST /api/auth/logout` menghapus sesi dan mengosongkan cookie. Mount router `/api/auth` di `app.js` tanpa mengubah route lama dulu.
   - **Uji:** test login-session (buat user di DB): cookie `HttpOnly`/`SameSite=Lax`, sesi valid mengembalikan `me`, sesi kedaluwarsa/dicabut ditolak `401`, logout menghapus baris sesi & cookie, `password_hash` tidak pernah ikut respons.
 
-- [ ] **1.4 API admin untuk undangan (`/api/invites`)**
+- [x] **1.4 API admin untuk undangan (`/api/invites`)**
   - **File:** `backend/src/middleware/requireAdmin.js` (baru), `backend/src/routes/invites.js` (baru), `backend/src/app.js`, `backend/test/invites.test.js` (baru).
   - **Detail:** mount `/api/invites` dengan `requireAuth` + `requireAdmin` (`403` untuk non-admin). `GET /api/invites` — daftar undangan (id, email, status `pending|used|expired|revoked`, `created_at`, `expires_at`, `used_at`, `revoked_at`) tanpa `token_hash`. `POST /api/invites` — body `{ email? }` (opsional, validasi format jika diisi); buat token acak, simpan hash, berlaku default 7 hari; kirim email undangan lewat `sendInviteEmail` bila email diisi; respons `201` berisi metadata + `inviteUrl` (`${APP_BASE_URL}/?invite=<token>`) **hanya sekali** saat dibuat. `DELETE /api/invites/:id` — mencabut undangan `pending` (`revoked_at`), `404` bila tidak ada. Semua error JSON.
   - **Uji:** `npm test` — non-admin `403`, tanpa sesi `401`, admin membuat undangan (email terkirim versi mock / `inviteUrl` ada dan token mentah tidak tersimpan di DB), daftar tidak membocorkan token, undangan `used`/`expired`/`revoked` tidak bisa dipakai, `404` untuk id invalid.
 
-- [ ] **1.5 Registrasi invite-only & verifikasi email**
+- [x] **1.5 Registrasi invite-only & verifikasi email**
   - **File:** `backend/src/routes/auth.js`, `backend/src/auth/register.js` (opsional helper), `backend/test/auth-register.test.js` (baru).
   - **Detail:** `POST /api/auth/register` — body `{ token, email, password, displayName }`: validasi undangan ada, belum dipakai/dicabut/kedaluwarsa; jika undangan terikat email, email harus cocok (case-insensitive); email unik; password & displayName sesuai `validate.js`; buat user `email_verified_at = NULL`; tandai undangan `used_at` dan buat `auth_tokens` tipe `verify_email` (berlaku 24 jam) + kirim email **dalam transaksi/kompensasi yang aman**; respons `201 { "message": "Akun dibuat. Silakan verifikasi email Anda." }` tanpa mengembalikan token. `POST /api/auth/verify-email` — body `{ token }`: token valid & belum dipakai → set `email_verified_at`, tandai `used_at`, hapus token verifikasi lain; respons sukses; token salah/kedaluwarsa/terpakai → `400`. `POST /api/auth/resend-verification` — body `{ email }`, selalu respons generik `200`, rate-limited, hanya mengirim bila user ada dan belum terverifikasi.
   - **Uji:** `npm test` — registrasi sukses dengan undangan, undangan kedaluwarsa/terpakai/dicabut ditolak, email tidak cocok ditolak, email duplikat ditolak, password lemah `400`, login user belum terverifikasi ditolak, verifikasi sekali pakai, resend tidak membocorkan keberadaan akun, email verifikasi terkirim ke mock dengan tautan `APP_BASE_URL`.
 
-- [ ] **1.6 Login, rate limit, lupa/reset password & ganti password**
+- [x] **1.6 Login, rate limit, lupa/reset password & ganti password**
   - **File:** `backend/src/routes/auth.js`, `backend/src/rateLimit.js` (baru), `backend/test/auth-login.test.js` (baru), `backend/test/auth-password.test.js` (baru).
   - **Detail:** buat `rateLimit.js` — limiter fixed-window in-memory yang dapat dikonfigurasi (key + limit + windowMs), mengembalikan `429` JSON + header `Retry-After`, punya fungsi reset untuk test. Endpoint:
     - `POST /api/auth/login` — `{ email, password }`; pesan gagal generik `401 { "error": "Email atau kata sandi salah." }`; tolak user belum terverifikasi dengan pesan jelas; rotasi sesi (buat sesi baru, hapus sesi lama bila ada cookie); set cookie; rate limit per IP+email (mis. 5 percobaan gagal/15 menit) dan per IP.
@@ -493,22 +493,22 @@
 
 ## Tahap 2: Isolasi Data per-User pada API Lama
 
-- [ ] **2.1 Scope `items` ke pemilik & helper auth untuk test**
+- [x] **2.1 Scope `items` ke pemilik & helper auth untuk test**
   - **File:** `backend/src/routes/items.js`, `backend/src/app.js`, `backend/test/helpers/auth.js` (baru), `backend/test/items-isolation.test.js` (baru), test items terkait disesuaikan.
   - **Detail:** mount `requireAuth` pada `/api/items`. Semua query `GET` (daftar, `search`, filter, sort, paginasi, `X-Total-Count`), `GET /:id`, `POST` (set `user_id = req.user.id`), `PUT`, `PATCH`, `DELETE` (soft & permanen), dan `POST /:id/restore` wajib memfilter `user_id = req.user.id`. Resource milik user lain diperlakukan seperti tidak ada → `404`. Buat helper test `auth.js` untuk membuat user/admin + sesi/cookie login agar test lama ringkas. Bentuk respons item tidak berubah.
   - **Uji:** `npm test` — user A CRUD normal; user B tidak melihat item A di daftar/pencarian/filter/tag count, mendapat `404` saat `GET/PUT/PATCH/DELETE/restore` id milik A, dan item A tidak berubah setelah percobaan B; tanpa sesi semua endpoint `401`.
 
-- [ ] **2.2 Scope `tags`, autentikasi & rate limit `link-preview`**
+- [x] **2.2 Scope `tags`, autentikasi & rate limit `link-preview`**
   - **File:** `backend/src/routes/tags.js`, `backend/src/routes/linkPreview.js`, `backend/src/app.js`, `backend/test/tags-isolation.test.js` (baru), `backend/test/linkPreview.test.js` (update).
   - **Detail:** `GET/PUT/DELETE /api/tags` wajib `requireAuth` dan hanya menghitung/mengubah item milik `req.user.id` (rename/merge/hapus tidak menyentuh item user lain). `GET /api/link-preview` wajib `requireAuth`, tambah rate limit per user/IP (mis. 20 request/menit) → `429`, pertahankan seluruh validasi & proteksi SSRF yang ada. `GET /api/health` tetap publik.
   - **Uji:** `npm test` — tag user A tidak terlihat/diubah oleh user B, rename/merge/hapus hanya memengaruhi item pemilik, link-preview tanpa sesi `401`, melebihi limit `429`, test SSRF/parser lama tetap lulus.
 
-- [ ] **2.3 Scope backup export/import per-user**
+- [x] **2.3 Scope backup export/import per-user**
   - **File:** `backend/src/routes/backup.js`, `backend/src/app.js`, `backend/test/backup.test.js` (update), `backend/test/backup-isolation.test.js` (baru).
   - **Detail:** mount `requireAuth`; `GET /api/backup/export` hanya mengekspor item milik `req.user.id` (termasuk arsip/sampah), urut `id ASC`; `POST /api/backup/import` validasi tetap semua-atau-tidak-sama-sekali, `mode: replace` hanya menghapus item milik user yang login, `merge` insert dengan `user_id = req.user.id`; abaikan `id` dan `user_id` dari payload; pertahankan timestamp bila valid; transaksi & batas ukuran body tetap. Format backup tetap `{ version: 1, exportedAt, items }` (tanpa data user lain).
   - **Uji:** `npm test` — export tidak memuat item user lain; replace milik A tidak menghapus/mengubah item B; merge A menambah milik A saja; payload dengan `user_id` user lain diabaikan; impor invalid tidak mengubah data; tanpa sesi `401`.
 
-- [ ] **2.4 Regresi seluruh test backend di bawah autentikasi**
+- [x] **2.4 Regresi seluruh test backend di bawah autentikasi**
   - **File:** seluruh `backend/test/*.test.js` yang terdampak, `backend/test/helpers/db.js` bila perlu.
   - **Detail:** sesuaikan semua suite lama (`items`, `notes`, `patch-item`, `search`, `trash`, `tags`, `backup`, `linkPreview`, `static-pwa`) agar berjalan dengan user terautentikasi; tambah pemeriksaan `401` untuk setiap endpoint terlindungi; pastikan `/api/*` tak dikenal tetap `404` JSON, `/api/health` tetap publik, aset statis & test PWA tetap lulus; tidak ada kebocoran `password_hash` di respons mana pun.
   - **Uji:** `cd backend && npm test` — seluruh suite lulus, 0 gagal, 0 test dilewati karena auth.
