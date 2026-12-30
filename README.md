@@ -1,11 +1,12 @@
 # Bookmark & Snippet Vault
 
-Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmark serta potongan kode.
+Aplikasi web multi-user untuk menyimpan, mencari, dan mengelola bookmark serta potongan kode. V3 menambahkan akun dengan autentikasi, undangan pengguna, dan isolasi data per akun; fitur V3 sedang dikembangkan.
 
 ## Daftar isi
 
 - [Demo](#demo)
 - [Fitur](#fitur)
+- [Akun dan autentikasi V3](#akun-dan-autentikasi-v3)
 - [Teknologi](#teknologi)
 - [Menjalankan secara lokal](#menjalankan-secara-lokal)
 - [Migrasi database](#migrasi-database)
@@ -71,6 +72,10 @@ Aplikasi web lokal (single-user) untuk menyimpan, mencari, dan mengelola bookmar
 
 - **Bookmarklet simpan cepat:** tautan yang bisa di-drag atau kode untuk disalin, membuka Vault dengan form tambah terisi URL dan judul halaman. Cara pakai ada di [Menambah bookmarklet](#menambah-bookmarklet).
 - **Pintasan keyboard:** `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan. Daftar lengkap ada di [Pintasan keyboard](#pintasan-keyboard).
+
+## Akun dan autentikasi V3
+
+V3 menjadikan Vault aplikasi online multi-user. Pendaftaran menggunakan undangan admin; akun dilindungi password Argon2id, verifikasi email, dan sesi cookie aman. Setiap pengguna hanya dapat melihat dan mengelola item miliknya sendiri, sementara admin dapat mengelola undangan. Fitur ini sedang dikerjakan dan belum seluruhnya tersedia.
 
 ### API v2
 
@@ -274,4 +279,4 @@ Laporan QA tersedia per tahap:
 
 ## Catatan keamanan
 
-> **Peringatan:** aplikasi ini untuk penggunaan lokal satu pengguna dan tidak memiliki autentikasi. Jangan paparkan ke internet; kredensial di atas hanya untuk development lokal.
+V3 sedang menambahkan autentikasi dan isolasi data antar-pengguna. Jangan anggap deployment siap produksi sampai hardening keamanan dan panduan deployment V3 selesai.
