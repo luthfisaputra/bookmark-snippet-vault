@@ -5,7 +5,21 @@ export const API_ITEMS_URL = `${API_BASE_URL}/items`;
 export const API_TAGS_URL = `${API_BASE_URL}/tags`;
 export const API_BACKUP_URL = `${API_BASE_URL}/backup`;
 export const API_LINK_PREVIEW_URL = `${API_BASE_URL}/link-preview`;
+export const API_AUTH_URL = `${API_BASE_URL}/auth`;
+export const API_INVITES_URL = `${API_BASE_URL}/invites`;
 export const LINK_PREVIEW_TIMEOUT_MS = 8000;
+
+const RATE_LIMIT_ERROR =
+  'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.';
+
+let onUnauthorized = null;
+
+export function setOnUnauthorized(handler) {
+  if (handler !== null && typeof handler !== 'function') {
+    throw new TypeError('Handler unauthorized harus berupa fungsi atau null.');
+  }
+  onUnauthorized = handler;
+}
 
 const VIEW_PARAMS = {
   active: {},
@@ -21,6 +35,29 @@ const DEFAULT_NOT_FOUND_MESSAGE =
   'Item tidak ditemukan. Mungkin item sudah dihapus.';
 const DEFAULT_REQUEST_ERROR =
   'Permintaan gagal. Pastikan backend berjalan lalu coba lagi.';
+
+function createResponseError(
+  response,
+  {
+    notFoundMessage = DEFAULT_NOT_FOUND_MESSAGE,
+    errorMessage = DEFAULT_REQUEST_ERROR,
+    requiresAuth = true,
+  } = {},
+) {
+  if (response.status === 401 && requiresAuth) {
+    onUnauthorized?.();
+  }
+
+  const message =
+    response.status === 429
+      ? RATE_LIMIT_ERROR
+      : response.status === 404
+        ? notFoundMessage
+        : errorMessage;
+  const error = new Error(message);
+  error.status = response.status;
+  return error;
+}
 
 export async function fetchItems(filters = {}, { signal } = {}) {
   const params = new URLSearchParams();
@@ -63,12 +100,16 @@ export async function fetchItems(filters = {}, { signal } = {}) {
     ? `${API_ITEMS_URL}?${params.toString()}`
     : API_ITEMS_URL;
 
-  const response = await fetch(url, { signal });
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    signal,
+  });
 
   if (!response.ok) {
-    throw new Error(
-      'Gagal memuat item. Pastikan backend berjalan lalu coba lagi.',
-    );
+    throw createResponseError(response, {
+      errorMessage:
+        'Gagal memuat item. Pastikan backend berjalan lalu coba lagi.',
+    });
   }
 
   const payload = await response.json();
@@ -91,9 +132,10 @@ async function requestJson(
     signal,
     notFoundMessage = DEFAULT_NOT_FOUND_MESSAGE,
     errorMessage = DEFAULT_REQUEST_ERROR,
+    requiresAuth = true,
   } = {},
 ) {
-  const options = { method, signal };
+  const options = { method, signal, credentials: 'same-origin' };
 
   if (body !== undefined) {
     options.headers = {
@@ -105,13 +147,11 @@ async function requestJson(
   const response = await fetch(url, options);
 
   if (!response.ok) {
-    if (response.status === 404) {
-      const notFoundError = new Error(notFoundMessage);
-      notFoundError.status = 404;
-      throw notFoundError;
-    }
-
-    throw new Error(errorMessage);
+    throw createResponseError(response, {
+      notFoundMessage,
+      errorMessage,
+      requiresAuth,
+    });
   }
 
   return response.json().catch(() => null);
@@ -157,32 +197,30 @@ export async function deleteItem(id, { permanent = false } = {}) {
   const query = permanent === true ? '?permanent=true' : '';
   const response = await fetch(`${API_ITEMS_URL}/${id}${query}`, {
     method: 'DELETE',
+    credentials: 'same-origin',
   });
 
   if (!response.ok) {
-    if (response.status === 404) {
-      const notFoundError = new Error(
-        'Item tidak ditemukan. Mungkin item sudah dihapus.',
-      );
-      notFoundError.status = 404;
-      throw notFoundError;
-    }
-
-    throw new Error(
-      'Gagal menghapus item. Pastikan backend berjalan lalu coba lagi.',
-    );
+    throw createResponseError(response, {
+      notFoundMessage: 'Item tidak ditemukan. Mungkin item sudah dihapus.',
+      errorMessage:
+        'Gagal menghapus item. Pastikan backend berjalan lalu coba lagi.',
+    });
   }
 
   return response.json().catch(() => null);
 }
 
 export async function fetchTags({ signal } = {}) {
-  const response = await fetch(API_TAGS_URL, { signal });
+  const response = await fetch(API_TAGS_URL, {
+    credentials: 'same-origin',
+    signal,
+  });
 
   if (!response.ok) {
-    throw new Error(
-      'Gagal memuat tag. Pastikan backend berjalan lalu coba lagi.',
-    );
+    throw createResponseError(response, {
+      errorMessage: 'Gagal memuat tag. Pastikan backend berjalan lalu coba lagi.',
+    });
   }
 
   return response.json();
@@ -202,6 +240,104 @@ export function removeTag(name) {
     method: 'DELETE',
     errorMessage:
       'Gagal menghapus tag. Pastikan backend berjalan lalu coba lagi.',
+  });
+}
+
+export function fetchMe() {
+  return requestJson(`${API_AUTH_URL}/me`, {
+    errorMessage: 'Gagal memuat sesi. Silakan masuk kembali.',
+  });
+}
+
+export function login(email, password) {
+  return requestJson(`${API_AUTH_URL}/login`, {
+    method: 'POST',
+    body: { email, password },
+    requiresAuth: false,
+    errorMessage: 'Gagal masuk. Periksa email dan kata sandi Anda.',
+  });
+}
+
+export function register(registration) {
+  return requestJson(`${API_AUTH_URL}/register`, {
+    method: 'POST',
+    body: registration,
+    requiresAuth: false,
+    errorMessage: 'Gagal mendaftar. Periksa kembali data pendaftaran.',
+  });
+}
+
+export function logout() {
+  return requestJson(`${API_AUTH_URL}/logout`, {
+    method: 'POST',
+    requiresAuth: false,
+    errorMessage: 'Gagal keluar. Silakan coba lagi.',
+  });
+}
+
+export function verifyEmail(token) {
+  return requestJson(`${API_AUTH_URL}/verify-email`, {
+    method: 'POST',
+    body: { token },
+    requiresAuth: false,
+    errorMessage: 'Gagal memverifikasi email. Periksa tautan verifikasi.',
+  });
+}
+
+export function resendVerification(email) {
+  return requestJson(`${API_AUTH_URL}/resend-verification`, {
+    method: 'POST',
+    body: { email },
+    requiresAuth: false,
+    errorMessage: 'Gagal mengirim ulang verifikasi. Silakan coba lagi.',
+  });
+}
+
+export function forgotPassword(email) {
+  return requestJson(`${API_AUTH_URL}/forgot-password`, {
+    method: 'POST',
+    body: { email },
+    requiresAuth: false,
+    errorMessage: 'Gagal meminta reset kata sandi. Silakan coba lagi.',
+  });
+}
+
+export function resetPassword(token, password) {
+  return requestJson(`${API_AUTH_URL}/reset-password`, {
+    method: 'POST',
+    body: { token, password },
+    requiresAuth: false,
+    errorMessage: 'Gagal mengatur ulang kata sandi. Periksa token reset.',
+  });
+}
+
+export function changePassword(currentPassword, newPassword) {
+  return requestJson(`${API_AUTH_URL}/change-password`, {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+    errorMessage: 'Gagal mengubah kata sandi. Silakan coba lagi.',
+  });
+}
+
+export function fetchInvites() {
+  return requestJson(API_INVITES_URL, {
+    errorMessage: 'Gagal memuat daftar undangan. Silakan coba lagi.',
+  });
+}
+
+export function createInvite(email) {
+  return requestJson(API_INVITES_URL, {
+    method: 'POST',
+    body: email ? { email } : {},
+    errorMessage: 'Gagal membuat undangan. Silakan coba lagi.',
+  });
+}
+
+export function revokeInvite(id) {
+  return requestJson(`${API_INVITES_URL}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    notFoundMessage: 'Undangan tidak ditemukan.',
+    errorMessage: 'Gagal mencabut undangan. Silakan coba lagi.',
   });
 }
 
@@ -253,13 +389,16 @@ export async function fetchLinkPreview(url) {
     const response = await fetch(
       `${API_LINK_PREVIEW_URL}?url=${encodeURIComponent(url)}`,
       {
+        credentials: 'same-origin',
         signal: controller.signal,
         headers: { Accept: 'application/json' },
       },
     );
 
     if (!response.ok) {
-      throw new Error('Link preview request failed.');
+      throw createResponseError(response, {
+        errorMessage: 'Gagal memuat pratinjau tautan. Silakan coba lagi.',
+      });
     }
 
     const normalized = normalizeLinkPreview(await response.json());
@@ -268,8 +407,16 @@ export async function fetchLinkPreview(url) {
     }
 
     return { ok: true, data: normalized };
-  } catch {
-    return { ok: false, data: null };
+  } catch (error) {
+    const message =
+      error?.status === 429
+        ? RATE_LIMIT_ERROR
+        : 'Gagal memuat pratinjau tautan. Silakan coba lagi.';
+    return {
+      ok: false,
+      data: null,
+      error: message,
+    };
   } finally {
     window.clearTimeout(timer);
   }
