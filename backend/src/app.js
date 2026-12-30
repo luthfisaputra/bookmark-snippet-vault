@@ -26,7 +26,7 @@ app.use(express.json({ limit: '2mb' }));
 app.use('/api/items', requireAuth, itemsRouter);
 app.use('/api/tags', requireAuth, tagsRouter);
 app.use('/api/link-preview', requireAuth, linkPreviewRouter);
-app.use('/api/backup', backupRouter);
+app.use('/api/backup', requireAuth, backupRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/invites', invitesRouter);
 
