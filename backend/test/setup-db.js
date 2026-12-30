@@ -36,6 +36,16 @@ async function main() {
   await ensureTestDatabase();
 
   const backendDir = path.resolve(__dirname, '..');
+  const testEnv = {
+    ...process.env,
+    PGDATABASE: testDatabase,
+    NODE_ENV: 'test',
+    APP_BASE_URL: 'http://localhost:3000',
+    COOKIE_SECURE: 'false',
+    MAIL_TRANSPORT: 'json',
+    ADMIN_EMAIL: 'test-admin@bookmark-vault.invalid',
+    ADMIN_PASSWORD: 'test-bootstrap-admin-password',
+  };
   const migrateBin = path.resolve(
     backendDir,
     'node_modules/.bin/node-pg-migrate',
@@ -43,13 +53,54 @@ async function main() {
 
   execFileSync(
     migrateBin,
-    ['up', '-m', 'migrations', '--envPath', '.env'],
+    ['up', '005_multiuser_auth', '-m', 'migrations', '--envPath', '.env'],
     {
       cwd: backendDir,
-      env: { ...process.env, PGDATABASE: testDatabase },
+      env: testEnv,
       stdio: 'inherit',
     },
   );
+
+  execFileSync(process.execPath, ['scripts/bootstrap-admin.js'], {
+    cwd: backendDir,
+    env: testEnv,
+    stdio: 'inherit',
+  });
+
+  execFileSync(
+    migrateBin,
+    ['up', '-m', 'migrations', '--envPath', '.env'],
+    {
+      cwd: backendDir,
+      env: testEnv,
+      stdio: 'inherit',
+    },
+  );
+
+  const client = new Client({
+    host: process.env.PGHOST,
+    port: process.env.PGPORT,
+    user: process.env.PGUSER,
+    password: process.env.PGPASSWORD,
+    database: testDatabase,
+  });
+  await client.connect();
+  try {
+    const admin = await client.query(
+      'SELECT id FROM users WHERE email = $1',
+      ['test-admin@bookmark-vault.invalid'],
+    );
+    if (admin.rowCount !== 1) {
+      throw new Error('Test admin bootstrap did not create exactly one admin.');
+    }
+    await client.query(
+      `ALTER TABLE vault_items ALTER COLUMN user_id SET DEFAULT ${Number(
+        admin.rows[0].id,
+      )}`,
+    );
+  } finally {
+    await client.end();
+  }
 
   console.log(`Test database ready: ${testDatabase}`);
 }
