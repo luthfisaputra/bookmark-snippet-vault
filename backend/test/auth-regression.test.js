@@ -76,7 +76,7 @@ test('API tak dikenal tetap 404 JSON dan health tetap publik', async () => {
     .expect(404);
 
   const health = await request(app).get('/api/health').expect(200);
-  assert.deepEqual(health.body, { status: 'ok' });
+  assert.deepEqual(health.body, { status: 'ok', db: 'ok' });
 });
 
 test('respons API pengguna tidak pernah menyertakan password_hash', async () => {
