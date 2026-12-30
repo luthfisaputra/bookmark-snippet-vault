@@ -2,9 +2,11 @@
 
 ## 1. Masalah & Solusi
 - **Masalah:** Link referensi/dokumentasi dan potongan kode sering tercecer di history browser atau catatan acak.
-- **Solusi:** Dashboard web lokal (single-user) untuk menyimpan, mencari, memfilter, dan menyalin bookmark/snippet dengan cepat.
+- **Solusi:** Aplikasi web online multi-user untuk menyimpan, mencari, memfilter, dan menyalin bookmark/snippet dengan cepat. Aplikasi dapat di-deploy di VPS menggunakan Docker Compose dan Caddy untuk HTTPS.
 
 ## 2. Scope Fitur
+- **Akun & autentikasi:** Pendaftaran invite-only, verifikasi email, login, lupa/reset password, ganti password, dan logout. Sesi disimpan sebagai cookie opaque `httpOnly`; setiap pengguna hanya dapat mengakses item miliknya. Admin (`users.is_admin`) dapat mengelola undangan.
+- **Undangan:** Admin membuat dan mencabut undangan, opsional membatasinya ke alamat email, dan mengirim tautan melalui email.
 - **Tambah/Edit Item:** Pilih tipe (`bookmark` atau `snippet`), isi judul, konten (URL atau kode), tags (opsional), catatan bookmark (opsional, maks. 1000 karakter), bahasa snippet (opsional, maks. 30 karakter), favorit, dan arsip.
 - **Lihat & Aksi Cepat:** Daftar satu kolom dengan tombol *Copy* sekali klik (snippet) atau buka link (bookmark), tombol cepat favorit/arsip, dan aksi khusus per tampilan.
 - **Tampilan Daftar:** Navigasi **Aktif / Favorit / Arsip / Sampah** dengan state kosong berbeda per tampilan dan sinkronisasi URL `?view=`. Di desktop berupa navigasi vertikal di sidebar filter, di mobile ≤600px berupa **bottom nav 5 slot** dengan tombol **Tambah** di tengah.
@@ -12,7 +14,7 @@
 - **PWA:** Manifest installable, tombol **Pasang** (jika didukung browser), service worker yang meng-cache shell aplikasi untuk mode offline, banner status offline, dan banner pembaruan versi. Data `/api/*` selalu network-only dan tidak pernah di-cache.
 - **Bookmarklet:** Dialog berisi tautan yang bisa di-drag atau kode untuk disalin; membuka tab Vault dengan dialog tambah terisi URL dan judul halaman sumber.
 - **Shortcut Keyboard:** Pintasan `/`, `n`, `1`–`4`, `b`, dan `?` beserta dialog bantuan pintasan.
-- **Batasan Offline:** Shell/UI tetap tampil dari cache saat offline, tetapi memuat, mencari, menyimpan, mengubah, atau menghapus data tetap memerlukan koneksi ke backend.
+- **Batasan Offline:** Shell/UI tetap tampil dari cache saat offline, tetapi memuat, mencari, menyimpan, mengubah, atau menghapus data tetap memerlukan koneksi ke backend dan sesi autentikasi yang valid. Tidak ada sinkronisasi penulisan offline.
 - **Paginasi:** Halaman awal 20 item, tombol **Muat lebih banyak**, status jumlah "Menampilkan X dari Y item", reset ke halaman pertama saat filter/view/sort berubah.
 - **Manajemen Tag:** Dialog kelola tag untuk ganti nama, merge tag yang sudah ada, dan melepas tag dari semua item dengan konfirmasi inline.
 - **Sampah (Soft Delete):** Hapus biasa memindahkan item ke sampah; dari tampilan Sampah item dapat dipulihkan atau dihapus permanen lewat dialog konfirmasi.
@@ -22,7 +24,7 @@
 - **Catatan & Bahasa:** Catatan bookmark tampil multi-baris (aman dari HTML); bahasa snippet tampil sebagai badge dan mengaktifkan syntax highlight ringan tanpa dependency.
 - **Tema:** Mode terang, gelap, atau ikuti sistem; pilihan disimpan di `localStorage`. Tampilan memakai design system **Arsip Editorial** dengan font self-host dan palet kertas hangat (lihat bagian 7).
 - **Edit & Hapus:** Perbarui item, hapus lewat dialog konfirmasi; API mendukung soft delete (trash), restore, dan hapus permanen.
-- **Di luar scope:** Login/Register, autentikasi, sinkronisasi antar-perangkat, browser extension penuh, share publik.
+- **Di luar scope V3:** Sharing publik, kolaborasi realtime, sinkronisasi penulisan offline, OAuth/social login, 2FA, dan multi-tenant organisasi. Browser extension penuh juga tidak termasuk scope.
 
 ## 3. Desain Database (PostgreSQL)
 
@@ -31,12 +33,15 @@ Skema dikelola dengan `node-pg-migrate` di `backend/migrations/`:
 - `002_skema_baru` — menambahkan `updated_at`, `favorite`, `archived`, `deleted_at`, `language`, trigger `updated_at`, dan index.
 - `003_catatan_bookmark` — menambahkan kolom `notes TEXT NULL` untuk catatan bookmark.
 - `004_pencarian_penuh` — menambahkan kolom `search_vector tsvector`, trigger pengisian otomatis, backfill baris lama, dan index GIN untuk pencarian penuh.
+- `005_multiuser_auth` — membuat tabel autentikasi dan menambahkan `vault_items.user_id` nullable untuk proses backfill.
+- `006_user_id_not_null` — memastikan seluruh item sudah dimiliki user lalu mengubah `vault_items.user_id` menjadi `NOT NULL`. Untuk database lama, bootstrap admin mengaitkan data lama ke akun admin pertama sebelum migrasi ini.
 
-Tabel: `vault_items`
+Tabel: `vault_items`, `users`, `sessions`, `invites`, `auth_tokens`.
 
 | Kolom | Tipe Data | Keterangan |
 | :--- | :--- | :--- |
 | `id` | `SERIAL PRIMARY KEY` | ID unik |
+| `user_id` | `INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE` | Pemilik item; semua pembacaan dan perubahan item dibatasi ke user yang sedang login |
 | `title` | `VARCHAR(150) NOT NULL` | Judul bookmark/snippet |
 | `type` | `VARCHAR(20) NOT NULL` | `'bookmark'` atau `'snippet'` (CHECK constraint) |
 | `content` | `TEXT NOT NULL` | URL atau potongan kode |
@@ -50,26 +55,60 @@ Tabel: `vault_items`
 | `notes` | `TEXT NULL` | Catatan bookmark (opsional, maks. 1000 karakter) |
 | `search_vector` | `tsvector NULL` | Vektor pencarian penuh gabungan `title`, `content`, dan `tags` (dictionary `simple`) |
 
+**Tabel autentikasi:**
+
+| Tabel | Kolom penting | Keterangan |
+| :--- | :--- | :--- |
+| `users` | `id`, `email` (unik, lowercase), `password_hash`, `display_name`, `is_admin`, `email_verified_at`, `created_at`, `updated_at` | Akun pengguna; `is_admin` menentukan akses pengelolaan undangan. Password disimpan sebagai hash Argon2id. |
+| `sessions` | `id`, `token_hash` (unik), `user_id`, `expires_at`, `created_at`, `last_seen_at` | Sesi opaque; token acak hanya dikirim melalui cookie `httpOnly`, sementara hash token disimpan di database. |
+| `invites` | `id`, `token_hash` (unik), `email` (opsional), `created_by`, `expires_at`, `used_at`, `revoked_at`, `created_at` | Undangan sekali pakai yang dibuat admin; token mentah tidak disimpan. |
+| `auth_tokens` | `id`, `user_id`, `token_hash` (unik), `type`, `expires_at`, `used_at`, `created_at` | Token sekali pakai untuk `verify_email` dan `reset_password`; token mentah hanya dikirim melalui tautan email. |
+
+Index item menyertakan `user_id` pada indeks daftar/filter, misalnya `(user_id, deleted_at, created_at DESC)`, `(user_id, favorite)`, `(user_id, archived)`, dan `(user_id, type)`. Index GIN untuk `tags` dan `search_vector` tetap tersedia. Tabel `sessions`, `invites`, dan `auth_tokens` memiliki foreign key ke pemilik/pembuat dengan penghapusan berantai yang sesuai.
+
 **Trigger:**
 - `vault_items_set_updated_at` (`BEFORE UPDATE`) mengisi `updated_at = CURRENT_TIMESTAMP`.
 - `vault_items_update_search_vector` (`BEFORE INSERT OR UPDATE OF title, content, tags`) mengisi `search_vector = to_tsvector('simple', title || content || array_to_string(tags, ' '))`. Memakai trigger (bukan generated column) karena `array_to_string(tags)` tidak memenuhi aturan `IMMUTABLE` PostgreSQL. Migrasi `004` juga melakukan backfill untuk baris lama.
+- `users_set_updated_at` (`BEFORE UPDATE`) mengisi `users.updated_at = CURRENT_TIMESTAMP`.
 
 **Index:**
-- `idx_vault_items_tags_gin` — GIN pada `tags` untuk pencarian/filter tag.
-- `idx_vault_items_deleted_created` — `(deleted_at, created_at DESC)` untuk daftar aktif/trash.
+- Index GIN pada `tags` untuk pencarian/filter tag.
+- Index daftar/filter item yang diawali `user_id`, termasuk `(user_id, deleted_at, created_at DESC)`.
 - `idx_vault_items_search_vector_gin` — GIN pada `search_vector` untuk pencarian penuh.
+- Index unik pada email user dan hash token/sesi/undangan.
 
 ## 4. Endpoint REST API
 
 Semua error dikembalikan dalam JSON `{ "error": "..." }`.
+Semua endpoint item, tag, backup, dan link-preview di bawah wajib autentikasi melalui sesi cookie. Seluruh query serta operasi tulisnya wajib dibatasi dengan `user_id = req.user.id`; ID resource milik user lain diperlakukan seperti tidak ada (`404`). `user_id` tidak dapat ditentukan atau ditimpa dari payload klien. Pengecualian endpoint publik adalah `GET /api/health` dan endpoint auth yang secara eksplisit tidak memerlukan sesi.
 
 ### Umum
-- `GET /api/health` — cek status server, respons `{ "status": "ok" }`.
+- `GET /api/health` — cek status server tanpa autentikasi, respons `{ "status": "ok" }`.
 - Route `/api/*` yang tidak dikenal mengembalikan `404` JSON.
 - Body JSON tidak valid → `400`, body terlalu besar (> `2mb`) → `413`.
 
+### Autentikasi (`/api/auth`)
+- `POST /api/auth/register` — daftar menggunakan `{ token, email, password, displayName }` dan undangan yang valid. Undangan opsional terikat email; akun baru belum terverifikasi. Respons `201` meminta pengguna memverifikasi email.
+- `POST /api/auth/verify-email` — `{ token }`; validasi token verifikasi sekali pakai, lalu aktifkan status verifikasi email.
+- `POST /api/auth/resend-verification` — `{ email }`; kirim ulang email verifikasi bila diperlukan, dengan respons generik agar keberadaan akun tidak terbocorkan.
+- `POST /api/auth/login` — `{ email, password }`; hanya akun terverifikasi yang dapat login. Berhasil membuat sesi dan menetapkan cookie opaque `vault_session` dengan atribut `HttpOnly`, `SameSite=Lax`, `Path=/`, masa berlaku terbatas, serta `Secure` di deployment HTTPS. Token acak cookie di-hash sebelum disimpan di `sessions`; autentikasi tidak menggunakan JWT.
+- `GET /api/auth/me` — mengembalikan identitas user yang sedang login tanpa `password_hash`; wajib sesi valid.
+- `POST /api/auth/logout` — mencabut sesi saat ini dan menghapus cookie; wajib sesi valid.
+- `POST /api/auth/forgot-password` — `{ email }`; memulai reset password melalui email dengan respons generik.
+- `POST /api/auth/reset-password` — `{ token, password }`; token reset sekali pakai dan kedaluwarsa; setelah reset sesi lama dicabut.
+- `POST /api/auth/change-password` — `{ currentPassword, newPassword }`; wajib login, memverifikasi password lama, lalu mengganti password dan mencabut sesi lain.
+- Password di-hash menggunakan `argon2` dengan varian Argon2id. Email verifikasi dan reset dikirim melalui SMTP menggunakan `nodemailer`. Endpoint login, pengiriman token, dan link-preview dibatasi lajunya.
+- Kegagalan autentikasi mengembalikan `401`; validasi gagal `400`; respons endpoint sensitif tidak membocorkan `password_hash` maupun token mentah.
+
+### Undangan (`/api/invites`)
+Semua endpoint undangan mensyaratkan sesi admin (`users.is_admin = true`); user terautentikasi non-admin mendapat `403`.
+- `GET /api/invites` — daftar metadata undangan dan statusnya (`pending|used|expired|revoked`), tanpa token/hash rahasia.
+- `POST /api/invites` — body `{ email? }`; membuat undangan berlaku default 7 hari, opsional terikat ke email. Respons `201` memuat metadata dan `inviteUrl` satu kali; bila email diberikan, tautan dikirim melalui SMTP.
+- `DELETE /api/invites/:id` — mencabut undangan pending; `404` jika undangan tidak ada/tidak dapat dicabut.
+
 ### Items
-- `GET /api/items` — daftar item (array JSON). Header `X-Total-Count` selalu berisi total baris yang cocok sebelum paginasi.
+- Semua route `/api/items` wajib sesi valid dan hanya membaca/mengubah item milik user tersebut.
+- `GET /api/items` — daftar item (array JSON). Header `X-Total-Count` selalu berisi total baris milik user yang cocok sebelum paginasi.
   - Query filter: `type=`, `tag=` (case-insensitive), `search=`, `favorite=true|false`, `archived=true|false`, `trashed=true|false`.
   - Semantik `search=`: setelah `trim`, cocok jika `search_vector @@ websearch_to_tsquery('simple', $n)` **OR** `title`/`content`/`tags` cocok substring `ILIKE '%$n%'` (case-insensitive). FTS mendukung multi-kata lintas kolom, frasa dalam tanda kutip (`"full text search"`), dan operator negasi (`-kata`); fallback `ILIKE` mempertahankan pencarian substring/parsial lama. Query kosong/spasi saja diabaikan. Karakter khusus seperti `"`, `-`, `:`, `'`, dan `()`, serta frasa tidak tertutup, ditangani `websearch_to_tsquery` tanpa error `500`. Pencarian digabung dengan filter view/tipe/tag/sort/paginasi dan tetap memengaruhi `X-Total-Count`.
   - Default: hanya item aktif (`deleted_at IS NULL` dan `archived = false`).
@@ -96,6 +135,7 @@ Semua error dikembalikan dalam JSON `{ "error": "..." }`.
 - `POST /api/items/:id/restore` — pulihkan item dari Sampah (`deleted_at = NULL`), respons item. Status arsip/favorit/field lain tidak berubah. `404` jika item tidak ada atau tidak sedang di trash.
 
 ### Tags
+- Semua route `/api/tags` wajib sesi valid; daftar, jumlah, rename/merge, dan penghapusan tag hanya mencakup item milik user tersebut.
 - `GET /api/tags` — daftar tag dari item aktif (tidak terhapus dan tidak terarsip), dikelompokkan case-insensitive:
   ```json
   [{ "name": "js", "count": 3 }, { "name": "sql", "count": 1 }]
@@ -107,7 +147,8 @@ Semua error dikembalikan dalam JSON `{ "error": "..." }`.
   - Respons: `{ "name": "tag", "updated": 2 }`.
 
 ### Backup
-- `GET /api/backup/export` — ekspor seluruh isi database ke JSON:
+- Semua route `/api/backup/*` wajib sesi valid dan hanya beroperasi pada item milik user tersebut. Mode `replace` tidak memengaruhi data user lain; `user_id` dari payload diabaikan.
+- `GET /api/backup/export` — ekspor seluruh item milik user yang sedang login ke JSON:
   ```json
   {
     "version": 1,
@@ -119,11 +160,12 @@ Semua error dikembalikan dalam JSON `{ "error": "..." }`.
 - `POST /api/backup/import` — impor backup dalam satu transaksi.
   - Body: `{ "mode": "merge" | "replace", "items": [...] }`.
   - Seluruh item divalidasi lebih dulu; jika ada yang invalid atau `mode` bukan `merge`/`replace` → `400` dan database tidak berubah.
-  - `replace`: menghapus semua data lama lalu insert ulang seluruh item (identitas ID di-reset); `merge`: menambah semua item tanpa dedupe.
+  - `replace`: menghapus semua item milik user yang sedang login lalu insert ulang item backup (identitas ID di-reset); `merge`: menambah item ke akun tersebut tanpa dedupe.
   - Field `id` pada item diabaikan; `created_at`/`updated_at`/`deleted_at` dipertahankan bila timestamp valid (fallback ke waktu sekarang/`created_at`). `tags` berupa array string (di-trim dan didedupe case-insensitive); `language` maks. 30 karakter dan `notes` maks. 1000 karakter.
   - Respons: `{ "mode": "merge", "imported": 12 }`.
 
 ### Link Preview
+- `GET /api/link-preview` wajib sesi valid dan dibatasi lajunya per user/IP. Endpoint ini tidak mengakses atau menyimpan item.
 - `GET /api/link-preview?url=…` — ambil metadata link untuk preview dan autofill judul; tidak disimpan ke database.
   - Respons sukses:
     ```json
@@ -202,7 +244,7 @@ Perpindahan tampilan lewat shortcut memanggil `setView(view)` sehingga state, ko
 
 ## 7. Design System — Arsip Editorial (Tahap 5)
 
-Tahap 5 memperbarui tampilan frontend dengan arah visual **Arsip Editorial**: kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat. Tidak ada perubahan API, database, atau dependency baru; `style.css` tetap satu file.
+Tahap 5 V2 memperbarui tampilan frontend dengan arah visual **Arsip Editorial**: kanvas kertas hangat, tinta gelap, aksen biru tinta yang hemat, pemisah halus, tanpa shadow tebal dan tanpa pill di semua tempat. Pernyataan tidak ada perubahan API, database, atau dependency baru berlaku untuk tahap desain V2 tersebut; scope V3 online multi-user dijelaskan pada bagian autentikasi, API, database, dan deployment di dokumen ini. `style.css` tetap satu file.
 
 ### 7.1 Tipografi self-host & skala teks
 - Font disimpan lokal sebagai WOFF2 di `frontend/fonts/` (tanpa request ke Google Fonts) dan ikut di-precache service worker:
@@ -255,26 +297,44 @@ Token `--tok-*` untuk syntax highlight disesuaikan agar menyatu di kedua tema. W
 
 | Variabel | Wajib | Keterangan |
 | :--- | :--- | :--- |
-| `PGHOST` | Ya | Host PostgreSQL |
-| `PGDATABASE` | Ya | Nama database |
-| `PGUSER` | Ya | User PostgreSQL |
+| `PGHOST` | Ya | Host PostgreSQL; pada Docker Compose produksi bernilai `db` |
+| `PGDATABASE` | Ya | Nama database aplikasi |
+| `PGUSER` | Ya | User database aplikasi |
 | `PGPORT` | Tidak | Default `5432`, harus 1–65535 |
 | `PGPASSWORD` | Tidak | Password PostgreSQL |
 | `PORT` | Tidak | Default `3000`, harus 1–65535 |
-| `CORS_ORIGIN` | Tidak | Daftar origin dipisah koma untuk mode dev frontend terpisah |
+| `NODE_ENV` | Tidak | `production` untuk deployment; default pengembangan |
+| `APP_BASE_URL` | Ya di production | URL publik aplikasi, digunakan untuk tautan undangan/verifikasi/reset |
+| `COOKIE_SECURE` | Tidak | Cookie sesi memakai `Secure` di HTTPS; default `true` di production, `false` di localhost |
+| `TRUST_PROXY` | Tidak | Konfigurasi kepercayaan proxy untuk Express di belakang Caddy |
+| `SESSION_TTL_DAYS` | Tidak | Masa berlaku sesi, default 30 hari |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Ya di production | Kredensial dan pengirim email SMTP untuk nodemailer |
+| `MAIL_TRANSPORT` | Tidak | Transport pengujian/pengembangan (`json`/memory); production memakai SMTP |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Saat bootstrap awal | Membuat admin pertama dan mengaitkan item lama; jangan menyimpan secret production di repository |
+| `CORS_ORIGIN` | Tidak | Hanya bila mode pengembangan frontend terpisah memerlukan CORS; produksi memakai satu origin melalui Caddy |
 
-Konfigurasi tidak valid membuat server gagal cepat dengan pesan error yang jelas.
+Konfigurasi tidak valid atau variabel production wajib yang hilang membuat proses gagal cepat dengan pesan error yang jelas. Rahasia deployment disimpan di environment/berkas env di server, bukan di repository.
 
-## 9. Pengujian
+## 9. Deployment
+
+Production berjalan di VPS dengan Docker Compose dan Caddy:
+- Service `db` menjalankan PostgreSQL 16 dengan volume persisten dan healthcheck; port database tidak dipublikasikan ke internet.
+- Service `backend` menjalankan Express pada jaringan internal Compose; port 3000 tidak dipublikasikan ke host.
+- Service `caddy` menjadi reverse proxy publik, menerbitkan port 80/443, dan mengurus HTTPS otomatis untuk domain yang dikonfigurasi. Cookie sesi production memakai `Secure`.
+- Firewall VPS hanya membuka SSH yang dibatasi dan port 80/443. Email aplikasi keluar melalui SMTP terkonfigurasi.
+- Data lama dimigrasikan ke akun admin pertama melalui bootstrap idempoten sebelum `vault_items.user_id` diwajibkan. Backup/restore database mencakup akun, sesi, undangan, token, dan item.
+- Pengembangan lokal tetap dapat menggunakan Compose tanpa Caddy dan HTTP localhost dengan `COOKIE_SECURE=false`; opsi Mailpit/mock dapat digunakan untuk menguji email tanpa SMTP publik.
+
+## 10. Pengujian
 
 - Runner: `node:test` (bawaan Node.js) + `supertest`.
 - Database test terpisah: `bookmark_vault_test` (bisa diganti via `TEST_PGDATABASE`). Script `npm test` membuat DB test bila belum ada dan menjalankan migrasi sebelum tes.
-- Cakupan: validasi/CRUD lama, field baru, catatan bookmark (`notes`), bahasa snippet (`language`), `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, endpoint tag, export/import backup JSON (validasi, merge, replace, rollback), pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`/trigger/index GIN, multi-kata, frasa, substring, karakter khusus, negasi, trigger update, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, font self-host WOFF2 `font/woff2`, `index.html`, header `/sw.js`), serta validasi dan parser `link-preview` tanpa jaringan.
+- Cakupan: migrasi skema, bootstrap admin, hash password Argon2id, token dan sesi, alur registrasi/verifikasi/login/logout/reset/ganti password, otorisasi admin undangan, rate limit, serta isolasi multi-user untuk items/tags/backup/link-preview; validasi/CRUD lama, field baru, catatan bookmark (`notes`), bahasa snippet (`language`), `PATCH` parsial, filter/sort/paginasi, trash/restore/hapus permanen, export/import backup JSON per-user (validasi, merge, replace, rollback), pencarian penuh FTS + fallback `ILIKE` (skema `search_vector`/trigger/index GIN, multi-kata, frasa, substring, karakter khusus, negasi, trigger update, kombinasi filter/paginasi), aset statis PWA (manifest, ikon, font self-host WOFF2 `font/woff2`, `index.html`, header `/sw.js`), serta validasi dan parser `link-preview` tanpa jaringan.
 - Frontend check `cd frontend && npm run check` menjalankan `node --check sw.js js/*.js`.
-- CI: `.github/workflows/ci.yml` menjalankan `npm ci` dan `npm test` dengan service PostgreSQL 16, serta `npm run check` di `frontend/` untuk memeriksa sintaks service worker dan modul JavaScript.
-- Laporan QA Tahap 5 tersedia di `QA-REPORT-V4.md` (Tahap 4 di `QA-REPORT-V3.md`, Tahap 3 di `QA-REPORT-V2.md`).
+- CI: `.github/workflows/ci.yml` menjalankan suite backend dengan service PostgreSQL 16, serta `npm run check` di `frontend/` untuk memeriksa sintaks service worker dan modul JavaScript. Test email memakai transport mock/Mailpit, bukan SMTP production.
+- QA V2: laporan Tahap 5 tersedia di `QA-REPORT-V4.md` (Tahap 4 di `QA-REPORT-V3.md`, Tahap 3 di `QA-REPORT-V2.md`). QA deployment/auth V3 akan dicatat terpisah setelah tahap tersebut selesai.
 
-## 10. Struktur Folder
+## 11. Struktur Folder
 ```text
 bookmark-snippet-vault/
 ├── .github/
@@ -286,21 +346,32 @@ bookmark-snippet-vault/
 │   │   ├── 001_baseline.js
 │   │   ├── 002_skema_baru.js
 │   │   ├── 003_catatan_bookmark.js
-│   │   └── 004_pencarian_penuh.js
+│   │   ├── 004_pencarian_penuh.js
+│   │   ├── 005_multiuser_auth.js
+│   │   └── 006_user_id_not_null.js
+│   ├── scripts/
+│   │   └── bootstrap-admin.js
 │   ├── src/
 │   │   ├── app.js
+│   │   ├── auth/            # password, token, cookie, mailer, sesi, validasi
 │   │   ├── config.js
 │   │   ├── db.js
 │   │   ├── linkPreview.js
+│   │   ├── middleware/     # requireAuth, requireAdmin
 │   │   ├── server.js
 │   │   └── routes/
 │   │       ├── backup.js
+│   │       ├── auth.js
 │   │       ├── items.js
+│   │       ├── invites.js
 │   │       ├── linkPreview.js
 │   │       └── tags.js
 │   ├── test/
 │   │   ├── helpers/
 │   │   ├── setup-db.js
+│   │   ├── auth-*.test.js
+│   │   ├── invites.test.js
+│   │   ├── items-isolation.test.js
 │   │   ├── backup.test.js
 │   │   ├── items.test.js
 │   │   ├── linkPreview.test.js
@@ -350,6 +421,10 @@ bookmark-snippet-vault/
 │       ├── header-menu.js    # menu utilitas header (bottom sheet di mobile)
 │       └── filter-sheet.js   # bottom sheet filter mobile
 ├── docker-compose.yml
+├── docker-compose.prod.yml
+├── Caddyfile
+├── .env.production.example
+├── DEPLOY.md
 ├── init.sql
 ├── README.md
 ├── SPEC.md
