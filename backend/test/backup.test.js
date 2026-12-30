@@ -57,8 +57,11 @@ function makeImportItem(overrides = {}) {
   };
 }
 
-async function fetchAllRows() {
-  const result = await pool.query('SELECT * FROM vault_items ORDER BY id ASC');
+async function fetchAllRows(userId = testUser.id) {
+  const result = await pool.query(
+    'SELECT * FROM vault_items WHERE user_id = $1 ORDER BY id ASC',
+    [userId],
+  );
   return result.rows;
 }
 
@@ -192,7 +195,6 @@ describe('Backup API - export/import JSON', () => {
     );
 
     const [first, second] = rows;
-    assert.equal(first.id, 1);
     assert.equal(first.type, 'snippet');
     assert.equal(first.content, 'let a = 1;');
     assert.deepEqual(first.tags, ['satu']);
@@ -204,7 +206,6 @@ describe('Backup API - export/import JSON', () => {
     assertTimestampsMatch(first.updated_at, importItems[0].updated_at);
     assert.equal(first.deleted_at, null);
 
-    assert.equal(second.id, 2);
     assert.notEqual(first.id, importItems[0].id);
     assert.notEqual(second.id, importItems[1].id);
     assert.deepEqual(second.tags, ['dua', 'tiga']);
