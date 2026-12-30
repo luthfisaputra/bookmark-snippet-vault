@@ -46,6 +46,11 @@ import {
 import { initShortcuts } from './shortcuts.js';
 import { clearPreviewCacheForSession } from './preview.js';
 import { showToast } from './ui.js';
+import {
+  initAccount,
+  resetAccountForSession,
+  syncAccountForUser,
+} from './account.js';
 import { handleUnauthorized, initAuthGate } from './auth.js';
 import { logout } from './api.js';
 import { resetAppState, state } from './state.js';
@@ -106,6 +111,7 @@ function initializeApp() {
   initTheme();
   initThemeControls();
   initHeaderMenu();
+  initAccount();
 
   document
     .querySelector('#logout-button')
@@ -275,6 +281,7 @@ function resetSessionData({ clearUrl = false } = {}) {
     resetFiltersForSession();
     resetTagManagerForSession();
     resetBackupForSession();
+    resetAccountForSession();
     clearPreviewCacheForSession();
   }
 
@@ -304,6 +311,8 @@ function handleAuthenticated(user) {
     initializeApp();
     appInitialized = true;
   }
+
+  syncAccountForUser(state.user);
 
   const pendingAdd = consumePendingAddFromUrl();
   applyFiltersFromUrl();
