@@ -647,6 +647,41 @@ textarea:focus-visible {
   color: var(--text-muted);
 }
 
+.utility-account {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: 0 0 6px;
+  padding: 4px 10px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.utility-account-label {
+  margin: 0 0 4px;
+  color: var(--text-faint);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.utility-account-name {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-secondary);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.utility-account-email {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 /* Layout */
 
 .status-banners {
@@ -2965,6 +3000,201 @@ kbd {
   text-align: center;
 }
 
+/* Account & admin invites dialogs */
+
+.modal--account {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.modal--invites {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.invite-create-form {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.invite-create-form .btn {
+  justify-self: start;
+}
+
+.invite-result {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--primary-border);
+  border-left-width: 3px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+}
+
+.invite-result-title {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.invite-result-warning {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+.invite-url-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.invite-url-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 40px;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+}
+
+.invite-copy-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.invite-copy-button.copied {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.invites-section {
+  display: grid;
+  gap: 10px;
+}
+
+.invites-section-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.invites-empty {
+  margin: 0;
+  padding: 12px 2px;
+  color: var(--text-muted);
+  font-size: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.invites-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invite-item {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.invite-item:first-child {
+  border-top: 1px solid var(--border);
+}
+
+.invite-item[aria-busy="true"] {
+  opacity: 0.72;
+}
+
+.invite-item-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.invite-email {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.invite-status {
+  flex: 0 0 auto;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.invite-status--pending {
+  color: var(--primary);
+}
+
+.invite-status--used {
+  color: var(--success);
+}
+
+.invite-status--expired {
+  color: var(--warning);
+}
+
+.invite-status--revoked,
+.invite-status--unknown {
+  color: var(--danger);
+}
+
+.invite-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--text-muted);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.invite-revoke-button {
+  color: var(--danger);
+}
+
+.invite-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+}
+
+.invite-confirm-text {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+.invite-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Dialog form controls */
 
 .modal .form-field {
@@ -2983,11 +3213,29 @@ kbd {
 }
 
 .modal .form-field > input[type="text"],
+.modal .form-field > input[type="email"],
 .modal .form-field > input[type="url"],
+.modal .form-field > input[type="password"],
 .modal .form-field > select,
 .modal .tag-manager-edit-controls input {
   min-height: 44px;
   padding: 9px 12px;
+}
+
+.modal .form-field > input[type="email"],
+.modal .form-field > input[type="password"],
+.invite-url-input {
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.invite-url-input {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-color: var(--border);
 }
 
 .modal .form-field > textarea {
@@ -3790,8 +4038,10 @@ kbd {
 
 @media (max-width: 600px), (pointer: coarse) {
   input[type="text"],
+  input[type="email"],
   input[type="search"],
   input[type="url"],
+  input[type="password"],
   select,
   textarea {
     min-height: 44px;

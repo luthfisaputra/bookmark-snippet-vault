@@ -216,6 +216,17 @@
         <path d="m16 17 5-5-5-5" />
         <path d="M21 12H9" />
       </symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="10" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        <path d="M12 14v2" />
+      </symbol>
+      <symbol id="icon-users" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.25" />
+        <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+        <path d="M16 5.5a3 3 0 0 1 0 5.5" />
+        <path d="M17 14.5a5 5 0 0 1 3.5 4.5" />
+      </symbol>
     </svg>
 
     <h1 class="visually-hidden">Bookmark &amp; Snippet Vault</h1>
@@ -349,6 +360,12 @@
               aria-label="Menu utilitas"
               hidden
             >
+              <div class="utility-account" id="account-summary" hidden>
+                <p class="utility-account-label">Akun aktif</p>
+                <p class="utility-account-name" id="account-display-name"></p>
+                <p class="utility-account-email" id="account-email"></p>
+              </div>
+
               <p class="utility-menu-title" aria-hidden="true">Menu</p>
 
               <button
@@ -405,6 +422,29 @@
               >
                 <svg class="icon" aria-hidden="true"><use href="#icon-keyboard" /></svg>
                 <span class="btn-label">Pintasan keyboard</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="change-password-open"
+                aria-label="Ganti kata sandi"
+                title="Ganti kata sandi"
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-lock" /></svg>
+                <span class="btn-label">Ganti kata sandi</span>
+              </button>
+
+              <button
+                type="button"
+                class="utility-menu-item"
+                id="manage-invites-open"
+                aria-label="Kelola undangan"
+                title="Kelola undangan"
+                hidden
+              >
+                <svg class="icon" aria-hidden="true"><use href="#icon-users" /></svg>
+                <span class="btn-label">Kelola undangan</span>
               </button>
 
               <button
@@ -1835,6 +1875,244 @@
         </span>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" id="shortcuts-done">
+            Selesai
+          </button>
+        </div>
+      </footer>
+    </dialog>
+
+    <dialog
+      id="change-password-dialog"
+      class="modal modal--account"
+      aria-labelledby="change-password-heading"
+      aria-describedby="change-password-subtitle"
+    >
+      <form id="change-password-form" class="modal-form" novalidate>
+        <header class="modal-header">
+          <div>
+            <h2 id="change-password-heading">Ganti kata sandi</h2>
+            <p id="change-password-subtitle" class="modal-subtitle">
+              Perbarui kata sandi akun Anda. Sesi di perangkat lain akan
+              diakhiri.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="icon-btn"
+            id="change-password-close"
+            aria-label="Tutup dialog ganti kata sandi"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <div
+            id="change-password-error"
+            class="form-alert"
+            role="alert"
+            hidden
+          ></div>
+
+          <div class="form-field">
+            <label for="change-current-password">Kata sandi saat ini</label>
+            <input
+              id="change-current-password"
+              name="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              required
+              aria-describedby="change-current-password-error"
+            />
+            <p
+              class="field-error"
+              id="change-current-password-error"
+              role="alert"
+              hidden
+            ></p>
+          </div>
+
+          <div class="form-field">
+            <label for="change-new-password">Kata sandi baru</label>
+            <input
+              id="change-new-password"
+              name="newPassword"
+              type="password"
+              minlength="10"
+              maxlength="128"
+              autocomplete="new-password"
+              required
+              aria-describedby="change-new-password-hint change-new-password-error"
+            />
+            <p class="field-hint" id="change-new-password-hint">
+              Minimal 10 karakter dan berbeda dari kata sandi saat ini.
+            </p>
+            <p
+              class="field-error"
+              id="change-new-password-error"
+              role="alert"
+              hidden
+            ></p>
+          </div>
+
+          <div class="form-field">
+            <label for="change-confirm-password">Ulangi kata sandi baru</label>
+            <input
+              id="change-confirm-password"
+              name="confirmPassword"
+              type="password"
+              minlength="10"
+              maxlength="128"
+              autocomplete="new-password"
+              required
+              aria-describedby="change-confirm-password-error"
+            />
+            <p
+              class="field-error"
+              id="change-confirm-password-error"
+              role="alert"
+              hidden
+            ></p>
+          </div>
+        </div>
+
+        <footer class="modal-footer">
+          <span class="modal-shortcut" aria-hidden="true">
+            <kbd>Esc</kbd> batal
+          </span>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              id="change-password-cancel"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              id="change-password-submit"
+            >
+              <span class="btn-label">Simpan kata sandi</span>
+            </button>
+          </div>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog
+      id="invites-dialog"
+      class="modal modal--invites"
+      aria-labelledby="invites-heading"
+      aria-describedby="invites-subtitle"
+    >
+      <header class="modal-header">
+        <div>
+          <h2 id="invites-heading">Kelola undangan</h2>
+          <p id="invites-subtitle" class="modal-subtitle">
+            Buat tautan undangan sekali pakai dan pantau statusnya.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          id="invites-close"
+          aria-label="Tutup dialog kelola undangan"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-x" /></svg>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <form id="invite-create-form" class="invite-create-form" novalidate>
+          <div class="form-field">
+            <label for="invite-email">
+              Email <span class="label-optional">Opsional</span>
+            </label>
+            <input
+              id="invite-email"
+              name="email"
+              type="email"
+              inputmode="email"
+              autocomplete="off"
+              placeholder="nama@contoh.com"
+              aria-describedby="invite-email-hint invite-email-error invite-form-error"
+            />
+            <p class="field-hint" id="invite-email-hint">
+              Kosongkan untuk membuat tautan tanpa email terikat.
+            </p>
+            <p
+              class="field-error"
+              id="invite-email-error"
+              role="alert"
+              hidden
+            ></p>
+          </div>
+
+          <div
+            id="invite-form-error"
+            class="form-alert"
+            role="alert"
+            hidden
+          ></div>
+
+          <button type="submit" class="btn btn-primary" id="invite-submit">
+            <span class="btn-label">Buat undangan</span>
+          </button>
+        </form>
+
+        <div id="invite-result" class="invite-result" hidden>
+          <p class="invite-result-title">Tautan undangan baru</p>
+          <p class="invite-result-warning">
+            Tautan ini hanya ditampilkan sekali. Salin sekarang sebelum dialog
+            ditutup.
+          </p>
+          <label class="visually-hidden" for="invite-url"
+            >Tautan undangan</label
+          >
+          <div class="invite-url-row">
+            <input
+              id="invite-url"
+              class="invite-url-input"
+              type="text"
+              readonly
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm invite-copy-button"
+              id="invite-copy"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#icon-copy" />
+              </svg>
+              <span class="btn-label">Salin tautan</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="invites-section" aria-labelledby="invites-list-heading">
+          <h3 id="invites-list-heading" class="invites-section-title">
+            Daftar undangan
+          </h3>
+          <div
+            id="invites-list-error"
+            class="form-alert"
+            role="alert"
+            hidden
+          ></div>
+          <p id="invites-empty" class="invites-empty" hidden></p>
+          <ul id="invites-list" class="invites-list"></ul>
+        </section>
+      </div>
+
+      <footer class="modal-footer">
+        <span class="modal-shortcut" aria-hidden="true">
+          <kbd>Esc</kbd> tutup
+        </span>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="invites-done">
             Selesai
           </button>
         </div>
