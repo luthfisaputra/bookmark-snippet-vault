@@ -57,7 +57,7 @@
     </script>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body class="auth-locked">
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="icon-bookmark" viewBox="0 0 24 24">
         <path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4V4.5Z" />
@@ -406,6 +406,548 @@
         </div>
       </div>
     </header>
+
+    <main class="auth-gate" id="auth-gate" aria-labelledby="auth-heading">
+      <div class="auth-card">
+        <div
+          class="auth-loading"
+          id="auth-loading"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="auth-spinner" aria-hidden="true"></span>
+          <p class="auth-loading-text">Memeriksa sesi Anda…</p>
+        </div>
+
+        <div class="auth-load-error" id="auth-load-error" role="alert" hidden>
+          <p class="auth-eyebrow">Bookmark &amp; Snippet Vault</p>
+          <h2 class="auth-error-heading">Sesi tidak dapat diperiksa</h2>
+          <p class="auth-error-text" id="auth-load-error-text">
+            Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba
+            lagi.
+          </p>
+          <button
+            type="button"
+            class="btn btn-primary auth-submit"
+            id="auth-retry"
+          >
+            <span class="btn-label">Coba lagi</span>
+          </button>
+        </div>
+
+        <div class="auth-panel" id="auth-panel" hidden>
+          <header class="auth-header">
+            <p class="auth-eyebrow">Bookmark &amp; Snippet Vault</p>
+            <h1 class="auth-heading" id="auth-heading" tabindex="-1">
+              Masuk ke arsip Anda
+            </h1>
+            <p class="auth-subtitle" id="auth-subtitle">
+              Gunakan akun yang sudah diundang untuk membuka bookmark dan
+              snippet Anda.
+            </p>
+          </header>
+
+          <div
+            class="auth-mode-tabs"
+            id="auth-mode-tabs"
+            role="group"
+            aria-label="Pilih mode akun"
+          >
+            <button
+              type="button"
+              class="auth-mode-tab is-active"
+              id="auth-tab-login"
+              data-auth-mode="login"
+              aria-pressed="true"
+            >
+              Masuk
+            </button>
+            <button
+              type="button"
+              class="auth-mode-tab"
+              id="auth-tab-register"
+              data-auth-mode="register"
+              aria-pressed="false"
+            >
+              Daftar via undangan
+            </button>
+          </div>
+
+          <section class="auth-view" data-auth-view="login" aria-label="Masuk">
+            <div
+              class="auth-alert auth-alert--error"
+              id="auth-login-error"
+              role="alert"
+              hidden
+            ></div>
+
+            <form class="auth-form" id="auth-login-form" novalidate>
+              <div class="form-field">
+                <label for="auth-login-email">Email</label>
+                <input
+                  id="auth-login-email"
+                  name="email"
+                  type="email"
+                  inputmode="email"
+                  autocomplete="username"
+                  placeholder="nama@contoh.com"
+                  required
+                  aria-describedby="auth-login-email-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-login-email-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <div class="form-field">
+                <div class="field-label-row">
+                  <label for="auth-login-password">Kata sandi</label>
+                  <button
+                    type="button"
+                    class="link-button auth-inline-link"
+                    id="auth-open-forgot"
+                  >
+                    Lupa kata sandi?
+                  </button>
+                </div>
+                <input
+                  id="auth-login-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  aria-describedby="auth-login-password-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-login-password-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-primary auth-submit"
+                id="auth-login-submit"
+              >
+                <span class="btn-label">Masuk</span>
+              </button>
+            </form>
+
+            <p class="auth-switch">
+              Belum punya akun?
+              <button
+                type="button"
+                class="link-button auth-switch-link"
+                id="auth-open-register"
+              >
+                Daftar dengan undangan
+              </button>
+            </p>
+
+            <p class="auth-switch" id="auth-login-resend-wrap" hidden>
+              Email belum terverifikasi?
+              <button
+                type="button"
+                class="link-button auth-switch-link"
+                id="auth-open-verify"
+              >
+                Kirim ulang verifikasi
+              </button>
+            </p>
+          </section>
+
+          <section
+            class="auth-view"
+            data-auth-view="register"
+            aria-label="Daftar via undangan"
+            hidden
+          >
+            <div
+              class="auth-alert auth-alert--error"
+              id="auth-register-error"
+              role="alert"
+              hidden
+            ></div>
+
+            <form class="auth-form" id="auth-register-form" novalidate>
+              <div class="form-field">
+                <label for="auth-register-name">Nama</label>
+                <input
+                  id="auth-register-name"
+                  name="displayName"
+                  type="text"
+                  maxlength="80"
+                  autocomplete="name"
+                  placeholder="Nama Anda"
+                  required
+                  aria-describedby="auth-register-name-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-register-name-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <div class="form-field">
+                <label for="auth-register-email">Email</label>
+                <input
+                  id="auth-register-email"
+                  name="email"
+                  type="email"
+                  inputmode="email"
+                  autocomplete="email"
+                  placeholder="nama@contoh.com"
+                  required
+                  aria-describedby="auth-register-email-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-register-email-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <div class="form-field">
+                <label for="auth-register-password">Kata sandi</label>
+                <input
+                  id="auth-register-password"
+                  name="password"
+                  type="password"
+                  minlength="10"
+                  maxlength="128"
+                  autocomplete="new-password"
+                  required
+                  aria-describedby="auth-register-password-hint auth-register-password-error"
+                />
+                <p class="field-hint" id="auth-register-password-hint">
+                  Minimal 10 karakter.
+                </p>
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-register-password-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <div class="form-field">
+                <label for="auth-register-confirm">Ulangi kata sandi</label>
+                <input
+                  id="auth-register-confirm"
+                  name="confirmPassword"
+                  type="password"
+                  minlength="10"
+                  maxlength="128"
+                  autocomplete="new-password"
+                  required
+                  aria-describedby="auth-register-confirm-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-register-confirm-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <div class="form-field">
+                <label for="auth-register-invite">Kode undangan</label>
+                <input
+                  id="auth-register-invite"
+                  name="invite"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="Tempel kode undangan di sini"
+                  required
+                  aria-describedby="auth-register-invite-hint auth-register-invite-error"
+                />
+                <p class="field-hint" id="auth-register-invite-hint">
+                  Terisi otomatis bila Anda membuka tautan undangan.
+                </p>
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-register-invite-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-primary auth-submit"
+                id="auth-register-submit"
+              >
+                <span class="btn-label">Daftar</span>
+              </button>
+            </form>
+
+            <p class="auth-switch">
+              Sudah punya akun?
+              <button
+                type="button"
+                class="link-button auth-switch-link"
+                id="auth-open-login"
+              >
+                Masuk
+              </button>
+            </p>
+          </section>
+
+          <section
+            class="auth-view"
+            data-auth-view="forgot"
+            aria-label="Lupa kata sandi"
+            hidden
+          >
+            <div
+              class="auth-alert auth-alert--error"
+              id="auth-forgot-error"
+              role="alert"
+              hidden
+            ></div>
+            <div
+              class="auth-alert auth-alert--success"
+              id="auth-forgot-success"
+              role="status"
+              hidden
+            ></div>
+
+            <form class="auth-form" id="auth-forgot-form" novalidate>
+              <div class="form-field">
+                <label for="auth-forgot-email">Email</label>
+                <input
+                  id="auth-forgot-email"
+                  name="email"
+                  type="email"
+                  inputmode="email"
+                  autocomplete="email"
+                  placeholder="nama@contoh.com"
+                  required
+                  aria-describedby="auth-forgot-email-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-forgot-email-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-primary auth-submit"
+                id="auth-forgot-submit"
+              >
+                <span class="btn-label">Kirim instruksi reset</span>
+              </button>
+            </form>
+
+            <p class="auth-switch">
+              Ingat kata sandi Anda?
+              <button
+                type="button"
+                class="link-button auth-switch-link"
+                id="auth-forgot-back"
+              >
+                Kembali ke halaman masuk
+              </button>
+            </p>
+          </section>
+
+          <section
+            class="auth-view"
+            data-auth-view="reset"
+            aria-label="Atur ulang kata sandi"
+            hidden
+          >
+            <div
+              class="auth-alert auth-alert--error"
+              id="auth-reset-error"
+              role="alert"
+              hidden
+            ></div>
+            <div
+              class="auth-alert auth-alert--success"
+              id="auth-reset-success"
+              role="status"
+              hidden
+            ></div>
+
+            <div class="auth-load-error" id="auth-reset-invalid" hidden>
+              <p class="auth-error-text">
+                Tautan reset kata sandi tidak lengkap atau tidak valid. Minta
+                tautan baru untuk melanjutkan.
+              </p>
+              <button
+                type="button"
+                class="btn btn-primary auth-submit"
+                id="auth-reset-request-new"
+              >
+                <span class="btn-label">Minta tautan baru</span>
+              </button>
+            </div>
+
+            <form class="auth-form" id="auth-reset-form" novalidate hidden>
+              <div class="form-field">
+                <label for="auth-reset-password">Kata sandi baru</label>
+                <input
+                  id="auth-reset-password"
+                  name="password"
+                  type="password"
+                  minlength="10"
+                  maxlength="128"
+                  autocomplete="new-password"
+                  required
+                  aria-describedby="auth-reset-password-hint auth-reset-password-error"
+                />
+                <p class="field-hint" id="auth-reset-password-hint">
+                  Minimal 10 karakter.
+                </p>
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-reset-password-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <div class="form-field">
+                <label for="auth-reset-confirm">Ulangi kata sandi baru</label>
+                <input
+                  id="auth-reset-confirm"
+                  name="confirmPassword"
+                  type="password"
+                  minlength="10"
+                  maxlength="128"
+                  autocomplete="new-password"
+                  required
+                  aria-describedby="auth-reset-confirm-error"
+                />
+                <p
+                  class="field-error auth-field-error"
+                  id="auth-reset-confirm-error"
+                  role="alert"
+                  hidden
+                ></p>
+              </div>
+
+              <button
+                type="submit"
+                class="btn btn-primary auth-submit"
+                id="auth-reset-submit"
+              >
+                <span class="btn-label">Simpan kata sandi baru</span>
+              </button>
+            </form>
+
+            <button
+              type="button"
+              class="btn btn-primary auth-submit"
+              id="auth-reset-login"
+              hidden
+            >
+              <span class="btn-label">Masuk dengan kata sandi baru</span>
+            </button>
+
+            <p class="auth-switch">
+              <button
+                type="button"
+                class="link-button auth-switch-link"
+                id="auth-reset-back"
+              >
+                Kembali ke halaman masuk
+              </button>
+            </p>
+          </section>
+
+          <section
+            class="auth-view"
+            data-auth-view="verify"
+            aria-label="Verifikasi email"
+            hidden
+          >
+            <div
+              class="auth-status"
+              id="auth-verify-status"
+              role="status"
+              aria-live="polite"
+              hidden
+            >
+              <p class="auth-status-text" id="auth-verify-status-text"></p>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-primary auth-submit"
+              id="auth-verify-login"
+              hidden
+            >
+              <span class="btn-label">Masuk</span>
+            </button>
+
+            <div class="auth-resend">
+              <h2 class="auth-subheading">Kirim ulang tautan verifikasi</h2>
+              <div
+                class="auth-alert auth-alert--error"
+                id="auth-resend-message"
+                role="alert"
+                hidden
+              ></div>
+
+              <form class="auth-form" id="auth-resend-form" novalidate>
+                <div class="form-field">
+                  <label for="auth-resend-email">Email</label>
+                  <input
+                    id="auth-resend-email"
+                    name="email"
+                    type="email"
+                    inputmode="email"
+                    autocomplete="email"
+                    placeholder="nama@contoh.com"
+                    required
+                    aria-describedby="auth-resend-email-error"
+                  />
+                  <p
+                    class="field-error auth-field-error"
+                    id="auth-resend-email-error"
+                    role="alert"
+                    hidden
+                  ></p>
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn btn-secondary auth-submit"
+                  id="auth-resend-submit"
+                >
+                  <span class="btn-label">Kirim ulang verifikasi</span>
+                </button>
+              </form>
+            </div>
+
+            <p class="auth-switch">
+              <button
+                type="button"
+                class="link-button auth-switch-link"
+                id="auth-verify-back"
+              >
+                Kembali ke halaman masuk
+              </button>
+            </p>
+          </section>
+        </div>
+      </div>
+    </main>
 
     <div class="status-banners">
       <div
@@ -1360,6 +1902,6 @@
 
     <div id="toast-region" class="toast-region"></div>
 
-    <script type="module" src="js/main.js"></script>
+    <script type="module" src="js/auth.js"></script>
   </body>
 </html>
