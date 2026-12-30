@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const CACHE_NAME = `vault-shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -15,6 +15,7 @@ const PRECACHE_URLS = [
   '/fonts/instrument-serif-italic.woff2',
   '/fonts/jetbrains-mono-variable.woff2',
   '/js/account.js',
+  '/js/admin-invites.js',
   '/js/api.js',
   '/js/auth.js',
   '/js/backup.js',
