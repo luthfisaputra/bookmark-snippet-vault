@@ -71,10 +71,27 @@ async function deleteExpiredSessions() {
   return result.rowCount;
 }
 
+async function deleteExpiredAuthTokens() {
+  const result = await pool.query(
+    'DELETE FROM auth_tokens WHERE expires_at <= CURRENT_TIMESTAMP',
+  );
+  return result.rowCount;
+}
+
+async function cleanupExpiredAuthData() {
+  const [sessions, tokens] = await Promise.all([
+    deleteExpiredSessions(),
+    deleteExpiredAuthTokens(),
+  ]);
+  return { sessions, tokens };
+}
+
 module.exports = {
   createSession,
   findUserBySession,
   revokeSession,
   revokeUserSessions,
   deleteExpiredSessions,
+  deleteExpiredAuthTokens,
+  cleanupExpiredAuthData,
 };
