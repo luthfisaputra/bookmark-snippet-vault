@@ -251,7 +251,8 @@ router.get('/', async (req, res) => {
   }
 
   const filters = [];
-  const values = [];
+  const values = [req.user.id];
+  filters.push(`user_id = $${values.length}`);
 
   const isTrashed = trashedFilter.value === true;
 
@@ -340,9 +341,9 @@ router.post('/:id/restore', async (req, res) => {
     const result = await pool.query(
       `UPDATE vault_items
        SET deleted_at = NULL
-       WHERE id = $1 AND deleted_at IS NOT NULL
+       WHERE id = $1 AND user_id = $2 AND deleted_at IS NOT NULL
        RETURNING *`,
-      [id],
+      [id, req.user.id],
     );
 
     if (result.rowCount === 0) {
@@ -364,8 +365,8 @@ router.get('/:id', async (req, res) => {
 
   try {
     const result = await pool.query(
-      'SELECT * FROM vault_items WHERE id = $1',
-      [id],
+      'SELECT * FROM vault_items WHERE id = $1 AND user_id = $2',
+      [id, req.user.id],
     );
 
     if (result.rowCount === 0) {
@@ -406,7 +407,7 @@ router.put('/:id', async (req, res) => {
            archived = COALESCE($6::boolean, archived),
            language = CASE WHEN $7::boolean THEN $8::varchar(30) ELSE language END,
            notes = CASE WHEN $9::boolean THEN $10::text ELSE notes END
-       WHERE id = $11
+       WHERE id = $11 AND user_id = $12
        RETURNING *`,
       [
         title,
@@ -420,6 +421,7 @@ router.put('/:id', async (req, res) => {
         hasNotes,
         notes ?? null,
         id,
+        req.user.id,
       ],
     );
 
@@ -449,6 +451,7 @@ router.patch('/:id', async (req, res) => {
   const columns = Object.keys(fields);
   const values = columns.map((column) => fields[column]);
   values.push(id);
+  values.push(req.user.id);
 
   const assignments = columns
     .map((column, index) => `${column} = $${index + 1}`)
@@ -458,7 +461,7 @@ router.patch('/:id', async (req, res) => {
     const result = await pool.query(
       `UPDATE vault_items
        SET ${assignments}
-       WHERE id = $${values.length}
+       WHERE id = $${values.length - 1} AND user_id = $${values.length}
        RETURNING *`,
       values,
     );
@@ -488,8 +491,8 @@ router.delete('/:id', async (req, res) => {
   try {
     if (permanentFilter.value === true) {
       const result = await pool.query(
-        'DELETE FROM vault_items WHERE id = $1 RETURNING *',
-        [id],
+        'DELETE FROM vault_items WHERE id = $1 AND user_id = $2 RETURNING *',
+        [id, req.user.id],
       );
 
       if (result.rowCount === 0) {
@@ -502,9 +505,9 @@ router.delete('/:id', async (req, res) => {
     const result = await pool.query(
       `UPDATE vault_items
        SET deleted_at = CURRENT_TIMESTAMP
-       WHERE id = $1 AND deleted_at IS NULL
+       WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
        RETURNING *`,
-      [id],
+      [id, req.user.id],
     );
 
     if (result.rowCount === 0) {
@@ -528,10 +531,11 @@ router.post('/', async (req, res) => {
 
   try {
     const result = await pool.query(
-      `INSERT INTO vault_items (title, type, content, tags, favorite, archived, language, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO vault_items (user_id, title, type, content, tags, favorite, archived, language, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
+        req.user.id,
         title,
         type,
         content,
