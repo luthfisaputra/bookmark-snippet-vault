@@ -10,6 +10,7 @@ import {
 } from './api.js';
 
 const SENSITIVE_PARAMS = ['invite', 'verify', 'reset'];
+const MAX_NEXT_PATH_LENGTH = 2048;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_MIN_LENGTH = 10;
 const PASSWORD_MAX_LENGTH = 128;
@@ -17,6 +18,8 @@ const SESSION_EXPIRED_MESSAGE =
   'Sesi Anda berakhir. Silakan masuk kembali.';
 const NETWORK_ERROR_MESSAGE =
   'Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.';
+const OFFLINE_ERROR_MESSAGE =
+  'Anda sedang offline. Sambungkan ke internet untuk memeriksa sesi, masuk, dan memuat data Anda.';
 const GENERIC_RESEND_MESSAGE =
   'Jika akun dapat diverifikasi, tautan verifikasi akan dikirim.';
 const GENERIC_FORGOT_MESSAGE =
@@ -55,6 +58,7 @@ let callbacks = {
 };
 let currentView = 'login';
 let pendingResetToken = '';
+let pendingNextPath = '';
 let currentUser = null;
 let bootSequence = 0;
 
@@ -93,6 +97,9 @@ function isValidEmail(value) {
 
 function getErrorMessage(error, fallback) {
   if (error instanceof TypeError) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return OFFLINE_ERROR_MESSAGE;
+    }
     return NETWORK_ERROR_MESSAGE;
   }
   if (error && error.status === 429) {
@@ -458,6 +465,35 @@ function showResetView(token) {
   }
 }
 
+function getSafeNextPath(rawValue) {
+  if (typeof rawValue !== 'string') return '';
+
+  const value = rawValue.trim();
+  if (
+    !value ||
+    value.length > MAX_NEXT_PATH_LENGTH ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.startsWith('/\\') ||
+    /[\u0000-\u001f\u007f\\]/.test(value)
+  ) {
+    return '';
+  }
+
+  try {
+    const parsed = new URL(value, window.location.origin);
+    if (parsed.origin !== window.location.origin) {
+      return '';
+    }
+    if (!parsed.pathname.startsWith('/') || parsed.pathname.startsWith('//')) {
+      return '';
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return '';
+  }
+}
+
 function extractSensitiveParams() {
   const url = new URL(window.location.href);
   const params = url.searchParams;
@@ -467,17 +503,33 @@ function extractSensitiveParams() {
     values[key] = (params.get(key) ?? '').trim();
   }
 
-  let changed = false;
+  const rawNext = params.get('next') ?? '';
+  params.delete('next');
+
   for (const key of SENSITIVE_PARAMS) {
-    if (params.has(key)) {
-      params.delete(key);
-      changed = true;
+    params.delete(key);
+  }
+
+  let nextPath = getSafeNextPath(rawNext);
+  if (!nextPath) {
+    const query = params.toString();
+    const candidate = `${url.pathname}${query ? `?${query}` : ''}${url.hash}`;
+    if (url.pathname !== '/' || query || url.hash) {
+      nextPath = getSafeNextPath(candidate);
     }
   }
 
-  if (changed) {
-    const query = params.toString();
-    const nextUrl = `${url.pathname}${query ? `?${query}` : ''}${url.hash}`;
+  pendingNextPath = nextPath;
+
+  const query = nextPath
+    ? `next=${encodeURIComponent(nextPath)}`
+    : params.toString();
+  const nextUrl = `${url.pathname}${query ? `?${query}` : ''}${
+    nextPath ? '' : url.hash
+  }`;
+  const currentUrl = `${url.pathname}${url.search}${url.hash}`;
+
+  if (nextUrl !== currentUrl) {
     try {
       window.history.replaceState(window.history.state, '', nextUrl);
     } catch {
@@ -486,6 +538,21 @@ function extractSensitiveParams() {
   }
 
   return values;
+}
+
+function restorePendingNextPath() {
+  const nextPath = pendingNextPath;
+  pendingNextPath = '';
+  if (!nextPath) return;
+
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (currentUrl === nextPath) return;
+
+  try {
+    window.history.replaceState(window.history.state, '', nextPath);
+  } catch {
+    // Bila restore gagal, pengguna tetap masuk ke halaman utama.
+  }
 }
 
 function closeOpenDialogs() {
@@ -536,6 +603,7 @@ async function enterApp(user) {
   getElements();
   currentUser = user ?? null;
   pendingResetToken = '';
+  restorePendingNextPath();
   unlockApp();
   setOnUnauthorized(handleUnauthorized);
 
@@ -558,6 +626,7 @@ function leaveApp(
   getElements();
   currentUser = null;
   pendingResetToken = '';
+  pendingNextPath = '';
   setOnUnauthorized(null);
   closeOpenDialogs();
   clearSensitiveUi();

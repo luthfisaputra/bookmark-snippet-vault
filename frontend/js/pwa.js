@@ -6,10 +6,16 @@ import {
 } from './dom.js';
 import { showToast } from './ui.js';
 
+const OFFLINE_BANNER_AUTH_TEXT =
+  'Anda sedang offline. Sambungkan ke internet untuk memeriksa sesi, masuk, dan memuat data Anda.';
+const OFFLINE_BANNER_APP_TEXT =
+  'Anda sedang offline. Kerangka aplikasi tetap tersedia, tetapi memuat atau menyimpan data memerlukan koneksi.';
+
 let waitingWorker = null;
 let shouldReloadOnControllerChange = false;
 let isReloading = false;
 let deferredInstallPrompt = null;
+let accessSyncObserver = null;
 
 function isStandaloneMode() {
   const matchesDisplayMode =
@@ -97,7 +103,96 @@ function syncOfflineBanner() {
   if (!offlineBanner) {
     return;
   }
-  offlineBanner.hidden = navigator.onLine !== false;
+
+  const isOffline = navigator.onLine === false;
+  offlineBanner.hidden = !isOffline;
+
+  if (!isOffline) {
+    return;
+  }
+
+  const isAuthLocked = document.body.classList.contains('auth-locked');
+  const text = offlineBanner.querySelector('.status-banner-text');
+  if (text) {
+    text.textContent = isAuthLocked
+      ? OFFLINE_BANNER_AUTH_TEXT
+      : OFFLINE_BANNER_APP_TEXT;
+  }
+}
+
+function observeAuthStateForBanner() {
+  if (
+    accessSyncObserver ||
+    typeof MutationObserver !== 'function' ||
+    !document.body
+  ) {
+    return;
+  }
+
+  accessSyncObserver = new MutationObserver(() => {
+    syncOfflineBanner();
+  });
+  accessSyncObserver.observe(document.body, {
+    attributes: true,
+    attributeFilter: ['class'],
+  });
+}
+
+const SHELL_PATH_PATTERNS = [
+  /^\/$/,
+  /^\/index\.html$/,
+  /^\/style\.css$/,
+  /^\/manifest\.webmanifest$/,
+  /^\/icons\/[A-Za-z0-9._-]+$/,
+  /^\/fonts\/[A-Za-z0-9._-]+$/,
+  /^\/js\/[A-Za-z0-9._-]+\.js$/,
+];
+
+function isShellAssetPath(pathname) {
+  return SHELL_PATH_PATTERNS.some((pattern) => pattern.test(pathname));
+}
+
+function isPrivateCacheRequest(requestUrl) {
+  let url;
+  try {
+    url = new URL(requestUrl, window.location.href);
+  } catch {
+    return true;
+  }
+
+  if (url.origin !== window.location.origin) return true;
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return true;
+  if (url.search || url.hash) return true;
+  return !isShellAssetPath(url.pathname);
+}
+
+// Pastikan Cache Storage hanya menyimpan aset shell statis setelah logout.
+export async function clearPrivateCacheStorage() {
+  if (typeof caches === 'undefined') {
+    return;
+  }
+
+  try {
+    const cacheNames = await caches.keys();
+    await Promise.all(
+      cacheNames.map(async (cacheName) => {
+        if (!cacheName.startsWith('vault-shell-')) {
+          await caches.delete(cacheName);
+          return;
+        }
+
+        const cache = await caches.open(cacheName);
+        const requests = await cache.keys();
+        await Promise.all(
+          requests
+            .filter((request) => isPrivateCacheRequest(request.url))
+            .map((request) => cache.delete(request)),
+        );
+      }),
+    );
+  } catch {
+    // Cache Storage bisa diblokir; pembersihan state/DOM tetap berjalan.
+  }
 }
 
 function showUpdateBanner(worker) {
@@ -181,6 +276,7 @@ function registerServiceWorker() {
 
 export function initPwa() {
   syncOfflineBanner();
+  observeAuthStateForBanner();
   window.addEventListener('offline', syncOfflineBanner);
   window.addEventListener('online', syncOfflineBanner);
   initInstallPrompt();

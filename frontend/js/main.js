@@ -37,7 +37,7 @@ import {
   syncTagManagerList,
 } from './tag-manager.js';
 import { initBackup, resetBackupForSession } from './backup.js';
-import { initPwa } from './pwa.js';
+import { clearPrivateCacheStorage, initPwa } from './pwa.js';
 import {
   consumePendingAddFromUrl,
   initBookmarklet,
@@ -71,8 +71,6 @@ let isLoggingOut = false;
 let authSyncChannel = null;
 
 function initializeApp() {
-  initDom();
-
   initItems({
     onTagSelect: filterByTagFromCard,
     onEditItem: startEditingItem,
@@ -111,7 +109,6 @@ function initializeApp() {
     onSetView: setView,
     onOpenBookmarklet: openBookmarkletDialog,
   });
-  initPwa();
 
   initTheme();
   initThemeControls();
@@ -293,6 +290,7 @@ function resetSessionData({ clearUrl = false } = {}) {
   }
 
   clearPrivateStorage();
+  void clearPrivateCacheStorage();
 
   if (clearUrl) {
     clearFilterParamsFromUrl();
@@ -350,6 +348,7 @@ async function handleLogout() {
       'Data lokal sudah dibersihkan, tetapi server tidak dapat dihubungi untuk mengakhiri sesi. Periksa koneksi Anda.';
     variant = 'error';
   } finally {
+    await clearPrivateCacheStorage();
     broadcastLogout();
     handleUnauthorized(message, { variant });
     isLoggingOut = false;
@@ -360,6 +359,11 @@ async function handleLogout() {
     }
   }
 }
+
+// Siapkan referensi DOM & PWA sebelum gerbang auth agar banner offline dan
+// service worker tetap bekerja pada layar masuk.
+initDom();
+initPwa();
 
 initAuthGate({
   onAuthenticated: handleAuthenticated,
