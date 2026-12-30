@@ -1,9 +1,11 @@
-const { describe, test } = require('node:test');
+const { describe, test, beforeEach, afterEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 
 require('./helpers/env');
 const app = require('../src/app');
+const { pool } = require('./helpers/db');
+const { createAuthenticatedUser, deleteUser } = require('./helpers/auth');
 const {
   LinkPreviewError,
   normalizeLinkUrl,
@@ -208,32 +210,69 @@ describe('linkPreview - parser metadata dan provider', () => {
 });
 
 describe('linkPreview - route GET /api/link-preview (tanpa jaringan)', () => {
+  let user;
+  let client;
+
+  beforeEach(async () => {
+    const auth = await createAuthenticatedUser(app);
+    user = auth.user;
+    client = auth.client;
+  });
+
+  afterEach(async () => {
+    if (user) {
+      await deleteUser(user.id);
+      user = null;
+    }
+  });
+
+  after(() => pool.end());
+
+  test('mewajibkan sesi sementara /api/health tetap publik', async () => {
+    await request(app)
+      .get('/api/link-preview?url=https://example.com')
+      .expect(401);
+    await request(app).get('/api/health').expect(200);
+  });
+
   test('menolak parameter kosong, ganda, dan URL tidak valid', async () => {
-    const missing = await request(app).get('/api/link-preview').expect(400);
+    const missing = await client.get('/api/link-preview').expect(400);
     assert.match(missing.body.error, /valid http or https URL/i);
 
-    await request(app).get('/api/link-preview?url=').expect(400);
-    await request(app)
+    await client.get('/api/link-preview?url=').expect(400);
+    await client
       .get('/api/link-preview?url=ftp://example.com')
       .expect(400);
-    await request(app)
+    await client
       .get('/api/link-preview?url=http://localhost:3000')
       .expect(400);
-    await request(app)
+    await client
       .get('/api/link-preview?url=http://127.0.0.1')
       .expect(400);
-    await request(app)
+    await client
       .get('/api/link-preview?url=http://user:pass@example.com')
       .expect(400);
-    await request(app)
+    await client
       .get('/api/link-preview?url=https://example.com&url=https://example.org')
       .expect(400);
   });
 
   test('mengembalikan pesan blocked_url yang konsisten', async () => {
-    const response = await request(app)
+    const response = await client
       .get('/api/link-preview?url=http://192.168.1.1')
       .expect(400);
     assert.deepEqual(response.body, { error: 'URL is not allowed.' });
+  });
+
+  test('membatasi 20 permintaan per menit per pengguna', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      await client.get('/api/link-preview?url=http://127.0.0.1').expect(400);
+    }
+
+    const limited = await client
+      .get('/api/link-preview?url=http://127.0.0.1')
+      .expect(429);
+    assert.match(limited.headers['retry-after'], /^\d+$/);
+    assert.ok(Number(limited.headers['retry-after']) > 0);
   });
 });
