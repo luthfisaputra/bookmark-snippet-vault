@@ -51,6 +51,11 @@ import {
   resetAccountForSession,
   syncAccountForUser,
 } from './account.js';
+import {
+  initAdminInvites,
+  resetAdminInvitesForSession,
+  syncAdminInvitesForUser,
+} from './admin-invites.js';
 import { handleUnauthorized, initAuthGate } from './auth.js';
 import { logout } from './api.js';
 import { resetAppState, state } from './state.js';
@@ -112,6 +117,7 @@ function initializeApp() {
   initThemeControls();
   initHeaderMenu();
   initAccount();
+  initAdminInvites();
 
   document
     .querySelector('#logout-button')
@@ -282,6 +288,7 @@ function resetSessionData({ clearUrl = false } = {}) {
     resetTagManagerForSession();
     resetBackupForSession();
     resetAccountForSession();
+    resetAdminInvitesForSession();
     clearPreviewCacheForSession();
   }
 
@@ -313,6 +320,7 @@ function handleAuthenticated(user) {
   }
 
   syncAccountForUser(state.user);
+  syncAdminInvitesForUser(state.user);
 
   const pendingAdd = consumePendingAddFromUrl();
   applyFiltersFromUrl();

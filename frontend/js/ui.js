@@ -87,7 +87,16 @@ export function showToast(message, variant = 'success') {
   startTimer();
 }
 
-export async function copyText(text, button) {
+export async function copyText(
+  text,
+  button,
+  {
+    copiedLabel = 'Tersalin',
+    restoredLabel = 'Copy',
+    successMessage = 'Kode berhasil disalin ke clipboard.',
+    errorMessage = 'Gagal menyalin kode. Silakan salin secara manual.',
+  } = {},
+) {
   let copied = false;
 
   try {
@@ -112,18 +121,18 @@ export async function copyText(text, button) {
   }
 
   if (!copied) {
-    showToast('Gagal menyalin kode. Silakan salin secara manual.', 'error');
+    showToast(errorMessage, 'error');
     return;
   }
 
   const label = getButtonLabel(button);
-  label.textContent = 'Tersalin';
+  label.textContent = copiedLabel;
   button.classList.add('copied');
-  showToast('Kode berhasil disalin ke clipboard.');
+  showToast(successMessage);
 
   window.clearTimeout(copyFeedbackTimers.get(button));
   const timer = window.setTimeout(() => {
-    label.textContent = 'Copy';
+    label.textContent = restoredLabel;
     button.classList.remove('copied');
   }, 1800);
   copyFeedbackTimers.set(button, timer);

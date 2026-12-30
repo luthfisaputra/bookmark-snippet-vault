@@ -131,6 +131,22 @@ export let shortcutsDialog;
 export let shortcutsClose;
 export let shortcutsDone;
 
+export let manageInvitesOpen;
+export let invitesDialog;
+export let invitesClose;
+export let invitesDone;
+export let inviteCreateForm;
+export let inviteEmail;
+export let inviteEmailError;
+export let inviteFormError;
+export let inviteSubmit;
+export let inviteResult;
+export let inviteUrl;
+export let inviteCopy;
+export let invitesListError;
+export let invitesEmpty;
+export let invitesList;
+
 export let toastRegion;
 
 export function initDom() {
@@ -273,6 +289,22 @@ export function initDom() {
   shortcutsDialog = document.querySelector('#shortcuts-dialog');
   shortcutsClose = document.querySelector('#shortcuts-close');
   shortcutsDone = document.querySelector('#shortcuts-done');
+
+  manageInvitesOpen = document.querySelector('#manage-invites-open');
+  invitesDialog = document.querySelector('#invites-dialog');
+  invitesClose = document.querySelector('#invites-close');
+  invitesDone = document.querySelector('#invites-done');
+  inviteCreateForm = document.querySelector('#invite-create-form');
+  inviteEmail = document.querySelector('#invite-email');
+  inviteEmailError = document.querySelector('#invite-email-error');
+  inviteFormError = document.querySelector('#invite-form-error');
+  inviteSubmit = document.querySelector('#invite-submit');
+  inviteResult = document.querySelector('#invite-result');
+  inviteUrl = document.querySelector('#invite-url');
+  inviteCopy = document.querySelector('#invite-copy');
+  invitesListError = document.querySelector('#invites-list-error');
+  invitesEmpty = document.querySelector('#invites-empty');
+  invitesList = document.querySelector('#invites-list');
 
   toastRegion = document.querySelector('#toast-region');
 }
