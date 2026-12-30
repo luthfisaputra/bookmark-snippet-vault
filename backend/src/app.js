@@ -9,10 +9,14 @@ const backupRouter = require('./routes/backup');
 const authRouter = require('./routes/auth');
 const invitesRouter = require('./routes/invites');
 const { requireAuth } = require('./middleware/requireAuth');
+const { securityHeaders, originCheck } = require('./security');
 
 const app = express();
 
-if (config.corsOrigins.length > 0) {
+app.disable('x-powered-by');
+app.use(securityHeaders());
+
+if (config.nodeEnv !== 'production' && config.corsOrigins.length > 0) {
   app.use(
     cors({
       origin: config.corsOrigins,
@@ -21,6 +25,7 @@ if (config.corsOrigins.length > 0) {
   );
 }
 
+app.use('/api', originCheck());
 app.use(express.json({ limit: '2mb' }));
 
 app.use('/api/items', requireAuth, itemsRouter);

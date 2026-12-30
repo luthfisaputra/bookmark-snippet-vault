@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v12';
+const CACHE_VERSION = 'v13';
 const CACHE_NAME = `vault-shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -36,6 +36,7 @@ const PRECACHE_URLS = [
   '/js/state.js',
   '/js/tag-manager.js',
   '/js/tags.js',
+  '/js/theme-init.js',
   '/js/theme.js',
   '/js/title-autofill.js',
   '/js/ui.js',
