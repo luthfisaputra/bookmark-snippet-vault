@@ -515,12 +515,12 @@
 
 ## Tahap 3: Frontend Auth & Pengalaman Multi-User
 
-- [ ] **3.1 Perluas wrapper API frontend untuk auth & penanganan `401`**
+- [x] **3.1 Perluas wrapper API frontend untuk auth & penanganan `401`**
   - **File:** `frontend/js/api.js`.
   - **Detail:** tambah fungsi `fetchMe`, `login`, `register`, `logout`, `verifyEmail`, `resendVerification`, `forgotPassword`, `resetPassword`, `changePassword`, `fetchInvites`, `createInvite`, `revokeInvite`; semua request memakai `credentials: 'same-origin'` (cookie sesi); error `401` pada endpoint terproteksi memicu handler global `onUnauthorized` (didaftarkan dari `main.js`/`auth.js`) tanpa memicu untuk endpoint auth (login/register/lupa password); pesan error `429` menampilkan pesan ramah (“Terlalu banyak percobaan. Coba lagi beberapa saat lagi.”); pesan error lain tetap Bahasa Indonesia.
   - **Uji:** `cd frontend && npm run check`; tidak ada pemanggil lama yang rusak; panggilan API lama tetap mengirim ke path yang sama.
 
-- [ ] **3.2 UI layar autentikasi (masuk, daftar via undangan, lupa/reset password, verifikasi)**
+- [x] **3.2 UI layar autentikasi (masuk, daftar via undangan, lupa/reset password, verifikasi)**
   - **File:** `frontend/index.html`, `frontend/style.css`, `frontend/js/dom.js`, `frontend/js/auth-view.js` (baru).
   - **Detail:** tambah tampilan auth terpisah dari shell utama (shell aplikasi tersembunyi sampai login) dengan gaya **Arsip Editorial** (kertas, heading serif, hairline, tanpa shadow tebal), tema terang/gelap, dan mobile 320/390 tanpa overflow:
     - Form **Masuk** (email, password, tautan lupa password, tautan ke daftar).
@@ -530,22 +530,22 @@
     - Tautan/istilah tidak boleh menyebut “lokal”/“single-user”.
   - **Uji:** `npm run check`; buka tiap tampilan di 320/390/1280 terang & gelap tanpa overflow; keyboard Tab/Escape bekerja; validasi klien dan error server tampil inline; token dari query URL terisi otomatis.
 
-- [ ] **3.3 Controller auth, boot guard & pembersihan state saat logout**
+- [x] **3.3 Controller auth, boot guard & pembersihan state saat logout**
   - **File:** `frontend/js/auth.js` (baru), `frontend/js/main.js`, `frontend/js/state.js`, `frontend/js/dom.js`, `frontend/sw.js`.
   - **Detail:** ubah boot `main.js`: tampilkan status memuat → panggil `fetchMe`; bila terautentikasi isi `state.user` lalu inisialisasi modul aplikasi seperti sebelumnya; bila `401` tampilkan layar auth dan **jangan** memuat data/filter aplikasi. Simpan `next` internal (mis. `?next=/` atau query asli) untuk kembali setelah login/verifikasi, validasi hanya path internal (diawali `/`, bukan `//`). Tangani `onUnauthorized`: bersihkan state, tampilkan layar login + toast “Sesi Anda berakhir. Silakan masuk kembali.”. `logout()` memanggil API, mengosongkan cookie sesi, mereset state/DOM, menghapus data pribadi di `localStorage`/`sessionStorage` milik aplikasi (bukan preferensi tema global), menutup dialog yang terbuka, lalu menampilkan layar auth. Sinkronkan logout antar-tab via `BroadcastChannel`/event `storage` bila mudah. Tambahkan `/js/auth.js` & `/js/auth-view.js` ke precache `sw.js` dan naikkan `CACHE_VERSION`.
   - **Uji:** `npm run check`; muat halaman tanpa sesi → hanya layar login, tidak ada request data `/api/items`; setelah login → shell tampil normal; reload tetap login; sesi dicabut/kedaluwarsa → `401` memicu layar login dan data lama hilang; logout di satu tab mengosongkan sesi di tab lain; precache SW memuat modul baru.
 
-- [ ] **3.4 Menu pengguna, logout & dialog ganti password di header**
+- [x] **3.4 Menu pengguna, logout & dialog ganti password di header**
   - **File:** `frontend/index.html`, `frontend/js/header-menu.js`, `frontend/js/dom.js`, `frontend/style.css`, `frontend/js/main.js`, `frontend/sw.js`.
   - **Detail:** di menu utilitas **Lainnya** (desktop popover, mobile bottom sheet) tambah bagian akun: nama/email pengguna yang login, tombol **Ganti password**, dan tombol **Keluar**. Ganti password membuka dialog baru `#change-password-dialog` (password saat ini, password baru, konfirmasi) dengan validasi, busy state, error inline, sukses toast “Password berhasil diubah.”, focus trap/Escape/klik backdrop/fokus kembali; setelah sukses form dikosongkan. Logout meminta konfirmasi lewat dialog kustom (bukan `window.confirm`) atau tombol dengan busy state, memanggil `logout()`, menampilkan toast “Anda telah keluar.”. Semua ID lama menu dipertahankan; tetap rapi di 320/390. Naikkan versi cache karena HTML/CSS berubah.
   - **Uji:** `npm run check`; menu menampilkan nama/email; ganti password sukses/gagal dengan jelas; logout bersih dan kembali ke layar masuk; Escape/backdrop/focus trap lulus; terang/gelap dan mobile 320 tanpa overflow.
 
-- [ ] **3.5 UI admin: kelola undangan**
+- [x] **3.5 UI admin: kelola undangan**
   - **File:** `frontend/index.html`, `frontend/js/admin-invites.js` (baru), `frontend/js/dom.js`, `frontend/js/main.js`, `frontend/style.css`, `frontend/sw.js`.
   - **Detail:** tambah tombol **Kelola undangan** di menu utilitas **hanya untuk `state.user.is_admin`** yang membuka dialog `#invites-dialog`. Isi: daftar undangan (email atau “Tanpa email”, status dalam Bahasa Indonesia: Menunggu/Terpakai/Kedaluwarsa/Dicabut, tanggal kedaluwarsa), form buat undangan (email opsional) → setelah sukses tampilkan **tautan undangan sekali tampil** + tombol salin (pakai `copyText`) dan peringatan bahwa tautan tidak ditampilkan lagi; aksi cabut undangan pending dengan konfirmasi inline di baris; busy state, error inline, toast, refresh daftar; dialog aksesibel (focus trap, Escape, backdrop, fokus kembali). Non-admin tidak melihat tombol dan API tetap `403`.
   - **Uji:** `npm run check`; admin membuat undangan dengan/tanpa email, menyalin tautan, mencabut undangan; non-admin tidak melihat tombol; error jaringan tampil inline; keyboard & mobile 320/390 lulus; modul baru masuk precache dan versi cache naik.
 
-- [ ] **3.6 Bookmarklet lintas login & penyesuaian PWA multi-user**
+- [x] **3.6 Bookmarklet lintas login & penyesuaian PWA multi-user**
   - **File:** `frontend/js/bookmarklet.js`, `frontend/js/main.js`, `frontend/js/auth.js`, `frontend/js/pwa.js`, `frontend/sw.js`, `frontend/index.html` (bila perlu), `frontend/style.css`.
   - **Detail:** simpan parameter `?add=1&url=…&title=…` (dan parameter filter lain) ke `next` saat pengguna belum login, arahkan ke layar masuk, lalu setelah login/verifikasi buka dialog tambah dengan prefill seperti perilaku v2; validasi URL tetap hanya `http`/`https` dan path internal. Pastikan parameter sensitif tidak bocor di cache. PWA: service worker tetap hanya meng-cache shell/aset statis — **tidak** meng-cache `/api/*` atau respons berisi data pengguna; saat logout tidak ada data pengguna yang tersisa di Cache Storage; saat offline dan belum login tampilkan pesan koneksi yang jelas (bukan data basi); sesuaikan teks banner offline bila perlu; perbarui `PRECACHE_URLS` (semua modul baru) dan `CACHE_VERSION`.
   - **Uji:** `npm run check`; bookmarklet dari halaman lain saat belum login → login → dialog tambah terbuka terisi URL+judul; saat sudah login langsung terbuka; cache SW tidak berisi `/api/*`/data pengguna (cek DevTools/Playwright); offline menampilkan shell + pesan yang benar; desktop & mobile 390/320 tanpa error console.
