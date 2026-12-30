@@ -1,10 +1,28 @@
-const { describe, test, beforeEach, after } = require('node:test');
+const { describe, test, beforeEach, afterEach, after } = require('node:test');
 const assert = require('node:assert/strict');
-const request = require('supertest');
+let request = require('supertest');
 
 require('./helpers/env');
 const app = require('../src/app');
 const { pool, resetDb } = require('./helpers/db');
+const { createAuthenticatedUser, deleteUser } = require('./helpers/auth');
+
+let testUser;
+
+async function setupAuthenticatedTest() {
+  await resetDb();
+  const auth = await createAuthenticatedUser(app);
+  testUser = auth.user;
+  request = () => auth.client;
+}
+
+async function teardownAuthenticatedTest() {
+  if (testUser) {
+    await deleteUser(testUser.id);
+    testUser = null;
+  }
+  request = require('supertest');
+}
 
 async function createItem(overrides = {}) {
   const response = await request(app)
@@ -24,7 +42,8 @@ async function createItem(overrides = {}) {
 after(() => pool.end());
 
 describe('Items API - CRUD dan validasi lama', () => {
-  beforeEach(resetDb);
+  beforeEach(setupAuthenticatedTest);
+  afterEach(teardownAuthenticatedTest);
 
   test('GET /api/health mengembalikan status ok', async () => {
     const response = await request(app).get('/api/health').expect(200);
@@ -165,7 +184,8 @@ describe('Items API - CRUD dan validasi lama', () => {
 });
 
 describe('Items API - field baru', () => {
-  beforeEach(resetDb);
+  beforeEach(setupAuthenticatedTest);
+  afterEach(teardownAuthenticatedTest);
 
   test('POST menerima favorite, archived, dan language', async () => {
     const item = await createItem({
@@ -282,7 +302,8 @@ describe('Items API - field baru', () => {
 });
 
 describe('Items API - filter, sort, dan paginasi', () => {
-  beforeEach(resetDb);
+  beforeEach(setupAuthenticatedTest);
+  afterEach(teardownAuthenticatedTest);
 
   test('default menyembunyikan item terarsip dan terhapus serta mendukung filter', async () => {
     const active = await createItem({ title: 'Aktif', favorite: true });

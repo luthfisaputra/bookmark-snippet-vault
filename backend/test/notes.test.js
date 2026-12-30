@@ -1,10 +1,28 @@
-const { describe, test, beforeEach, after } = require('node:test');
+const { describe, test, beforeEach, afterEach, after } = require('node:test');
 const assert = require('node:assert/strict');
-const request = require('supertest');
+let request = require('supertest');
 
 require('./helpers/env');
 const app = require('../src/app');
 const { pool, resetDb } = require('./helpers/db');
+const { createAuthenticatedUser, deleteUser } = require('./helpers/auth');
+
+let testUser;
+
+async function setupAuthenticatedTest() {
+  await resetDb();
+  const auth = await createAuthenticatedUser(app);
+  testUser = auth.user;
+  request = () => auth.client;
+}
+
+async function teardownAuthenticatedTest() {
+  if (testUser) {
+    await deleteUser(testUser.id);
+    testUser = null;
+  }
+  request = require('supertest');
+}
 
 async function createItem(overrides = {}) {
   const response = await request(app)
@@ -34,7 +52,8 @@ function basePut(overrides = {}) {
 after(() => pool.end());
 
 describe('Items API - catatan bookmark (notes)', () => {
-  beforeEach(resetDb);
+  beforeEach(setupAuthenticatedTest);
+  afterEach(teardownAuthenticatedTest);
 
   test('POST menyimpan notes yang diisi dan merapikan spasi', async () => {
     const item = await createItem({ notes: '  Catatan penting  ' });
