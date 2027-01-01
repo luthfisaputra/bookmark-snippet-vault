@@ -110,13 +110,15 @@ router.post('/login', async (req, res) => {
   if (!user) {
     return failedLogin(res, emailKey, ipKey);
   }
+  // Verifikasi password lebih dulu agar status akun belum terverifikasi tidak
+  // dapat dienumerasi tanpa mengetahui kredensial yang benar.
+  if (!(await verifyPassword(user.password_hash, password))) {
+    return failedLogin(res, emailKey, ipKey);
+  }
   if (!user.email_verified_at) {
     return res.status(403).json({
       error: 'Silakan verifikasi email Anda sebelum masuk.',
     });
-  }
-  if (!(await verifyPassword(user.password_hash, password))) {
-    return failedLogin(res, emailKey, ipKey);
   }
 
   const oldSessionToken = getCookie(req, SESSION_COOKIE_NAME);
