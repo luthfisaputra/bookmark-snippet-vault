@@ -36,6 +36,8 @@ const LOGIN_IP_LIMIT = 20;
 const RESET_WINDOW_MS = 60 * 60 * 1000;
 const RESET_EMAIL_LIMIT = 3;
 const RESET_IP_LIMIT = 10;
+const REGISTER_WINDOW_MS = 15 * 60 * 1000;
+const REGISTER_IP_LIMIT = 10;
 
 function genericResendResponse(res) {
   return res.status(200).json({
@@ -129,17 +131,17 @@ router.post('/login', async (req, res) => {
 router.post('/forgot-password', async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const ip = requestIp(req);
-  const ipAllowed = rateLimit(`reset:ip:${ip}`, RESET_IP_LIMIT, RESET_WINDOW_MS, res, {
-    respond: false,
-  });
+  const ipAllowed = rateLimit(`reset:ip:${ip}`, RESET_IP_LIMIT, RESET_WINDOW_MS, res);
   const emailAllowed = rateLimit(
     `reset:email:${ip}:${email.slice(0, 254)}`,
     RESET_EMAIL_LIMIT,
     RESET_WINDOW_MS,
     res,
-    { respond: false },
   );
-  if (!ipAllowed || !emailAllowed || !isValidEmail(email)) {
+  if (!ipAllowed || !emailAllowed) {
+    return;
+  }
+  if (!isValidEmail(email)) {
     return genericForgotResponse(res);
   }
 
@@ -275,6 +277,10 @@ router.post('/change-password', requireAuth, async (req, res) => {
 });
 
 router.post('/register', async (req, res) => {
+  if (!rateLimit(`register:ip:${requestIp(req)}`, REGISTER_IP_LIMIT, REGISTER_WINDOW_MS, res)) {
+    return;
+  }
+
   const body = req.body;
   if (
     body === null ||
@@ -468,16 +474,17 @@ router.post('/resend-verification', async (req, res) => {
     RESEND_IP_LIMIT,
     RESEND_WINDOW_MS,
     res,
-    { respond: false },
   );
   const emailAllowed = rateLimit(
     `resend:email:${ip}:${email.slice(0, 254)}`,
     RESEND_EMAIL_LIMIT,
     RESEND_WINDOW_MS,
     res,
-    { respond: false },
   );
-  if (!ipAllowed || !emailAllowed || !isValidEmail(email)) {
+  if (!ipAllowed || !emailAllowed) {
+    return;
+  }
+  if (!isValidEmail(email)) {
     return genericResendResponse(res);
   }
 

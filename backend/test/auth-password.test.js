@@ -117,7 +117,7 @@ describe('Password recovery and change', () => {
 
   test('forgot-password rate-limits email without changing its generic response', async () => {
     const responses = [];
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
       responses.push(
         await request(app)
           .post('/api/auth/forgot-password')
@@ -127,6 +127,11 @@ describe('Password recovery and change', () => {
     }
 
     assert.ok(responses.every((response) => response.body.message === responses[0].body.message));
+    const limited = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email: user.email })
+      .expect(429);
+    assert.ok(Number(limited.headers['retry-after']) > 0);
     assert.equal(getSentMessages().length, 3);
   });
 
