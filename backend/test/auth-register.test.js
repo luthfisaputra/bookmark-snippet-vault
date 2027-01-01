@@ -286,12 +286,17 @@ describe('Registrasi dan verifikasi email', () => {
     const email = uniqueEmail();
     await createUser(email);
 
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
       await request(app)
         .post('/api/auth/resend-verification')
         .send({ email })
         .expect(200);
     }
+    const limited = await request(app)
+      .post('/api/auth/resend-verification')
+      .send({ email })
+      .expect(429);
+    assert.ok(Number(limited.headers['retry-after']) > 0);
     assert.equal(getSentMessages().length, 3);
   });
 });
