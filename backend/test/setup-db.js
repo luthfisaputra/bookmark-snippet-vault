@@ -51,9 +51,12 @@ async function main() {
     'node_modules/.bin/node-pg-migrate',
   );
 
+  // node-pg-migrate v9 menganggap argumen posisi sebagai nama file migrasi
+  // spesifik, bukan target migrasi. Jalankan seluruh migrasi sekaligus agar
+  // database test yang baru tetap memiliki baseline vault_items sebelum 005.
   execFileSync(
     migrateBin,
-    ['up', '005_multiuser_auth', '-m', 'migrations', '--envPath', '.env'],
+    ['up', '-m', 'migrations', '--envPath', '.env'],
     {
       cwd: backendDir,
       env: testEnv,
@@ -66,16 +69,6 @@ async function main() {
     env: testEnv,
     stdio: 'inherit',
   });
-
-  execFileSync(
-    migrateBin,
-    ['up', '-m', 'migrations', '--envPath', '.env'],
-    {
-      cwd: backendDir,
-      env: testEnv,
-      stdio: 'inherit',
-    },
-  );
 
   const client = new Client({
     host: process.env.PGHOST,
