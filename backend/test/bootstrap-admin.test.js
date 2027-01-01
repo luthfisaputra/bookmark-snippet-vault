@@ -48,13 +48,39 @@ test('bootstrap creates an admin, backfills legacy items, and is idempotent', as
   }
 });
 
-test('bootstrap reports missing credentials when no admin exists', async () => {
+test('bootstrap can skip when credentials, admins, and legacy items are absent', async () => {
   const queries = [];
   const client = {
     async query(query) {
       queries.push(query);
       if (query.includes('SELECT id, email FROM users WHERE is_admin')) {
         return { rowCount: 0, rows: [] };
+      }
+      if (query.includes('SELECT EXISTS')) {
+        return { rowCount: 1, rows: [{ has_unassigned_items: false }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() {},
+  };
+  const db = { async connect() { return client; } };
+
+  const result = await bootstrapAdmin({ db, env: {} });
+
+  assert.equal(result.admin, null);
+  assert.equal(result.skipped, true);
+  assert.ok(queries.includes('COMMIT'));
+  assert.ok(!queries.includes('ROLLBACK'));
+});
+
+test('bootstrap still requires credentials when unassigned legacy items exist', async () => {
+  const client = {
+    async query(query) {
+      if (query.includes('SELECT id, email FROM users WHERE is_admin')) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (query.includes('SELECT EXISTS')) {
+        return { rowCount: 1, rows: [{ has_unassigned_items: true }] };
       }
       return { rowCount: 0, rows: [] };
     },
@@ -66,7 +92,6 @@ test('bootstrap reports missing credentials when no admin exists', async () => {
     bootstrapAdmin({ db, env: {} }),
     /ADMIN_EMAIL dan ADMIN_PASSWORD wajib diisi/,
   );
-  assert.ok(queries.includes('ROLLBACK'));
 });
 
 after(() => pool.end());
