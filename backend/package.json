@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "migrate:up": "node-pg-migrate up -m migrations --envPath .env",
+    "migrate:up:to-005": "node-pg-migrate up -m migrations --envPath .env 001_baseline && node-pg-migrate up -m migrations --envPath .env 002_skema_baru && node-pg-migrate up -m migrations --envPath .env 003_catatan_bookmark && node-pg-migrate up -m migrations --envPath .env 004_pencarian_penuh && node-pg-migrate up -m migrations --envPath .env 005_multiuser_auth",
     "migrate:down": "node-pg-migrate down -m migrations --envPath .env",
     "migrate:create": "node-pg-migrate create -m migrations --migration-filename-format index --envPath .env",
     "bootstrap:admin": "node scripts/bootstrap-admin.js",
