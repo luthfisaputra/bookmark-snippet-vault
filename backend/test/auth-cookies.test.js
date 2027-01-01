@@ -1,5 +1,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+
+// Muat env test sebelum config agar PGDATABASE (dari TEST_PGDATABASE) tersedia
+// juga di CI yang tidak memiliki file backend/.env.
+require('./helpers/env');
+
 const config = require('../src/config');
 const {
   SESSION_COOKIE_NAME,
