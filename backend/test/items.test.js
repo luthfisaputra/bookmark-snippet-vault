@@ -47,7 +47,7 @@ describe('Items API - CRUD dan validasi lama', () => {
 
   test('GET /api/health mengembalikan status ok', async () => {
     const response = await request(app).get('/api/health').expect(200);
-    assert.deepEqual(response.body, { status: 'ok' });
+    assert.deepEqual(response.body, { status: 'ok', db: 'ok' });
   });
 
   test('POST menolak input wajib yang kosong atau tidak valid', async () => {

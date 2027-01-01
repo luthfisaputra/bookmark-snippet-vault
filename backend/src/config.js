@@ -22,6 +22,31 @@ function parseBoolean(rawValue, fallback, name, errors) {
   return fallback;
 }
 
+function parseTrustProxy(rawValue, fallback, errors) {
+  if (rawValue === undefined || rawValue.trim() === '') {
+    return fallback;
+  }
+
+  const normalized = rawValue.trim().toLowerCase();
+  if (normalized === 'true') {
+    return true;
+  }
+  if (normalized === 'false') {
+    return false;
+  }
+  if (/^\d+$/.test(normalized)) {
+    const hops = Number(normalized);
+    if (Number.isSafeInteger(hops) && hops >= 0 && hops <= 100) {
+      return hops;
+    }
+  }
+
+  errors.push(
+    'TRUST_PROXY harus bernilai true, false, atau bilangan bulat 0-100.',
+  );
+  return fallback;
+}
+
 function parsePort(rawValue, fallback) {
   if (rawValue === undefined || rawValue.trim() === '') {
     return fallback;
@@ -69,8 +94,10 @@ if (pgPort === null) {
 
 const appBaseUrlValue = process.env.APP_BASE_URL?.trim();
 const appBaseUrl = appBaseUrlValue || 'http://localhost:3000';
+let parsedBaseUrl = null;
+let baseUrlValid = false;
 try {
-  const parsedBaseUrl = new URL(appBaseUrl);
+  parsedBaseUrl = new URL(appBaseUrl);
   if (
     !['http:', 'https:'].includes(parsedBaseUrl.protocol) ||
     parsedBaseUrl.username ||
@@ -81,11 +108,16 @@ try {
   ) {
     throw new Error('invalid URL');
   }
+  baseUrlValid = true;
 } catch {
   errors.push('APP_BASE_URL harus berupa URL origin http atau https yang valid.');
 }
-if (nodeEnv === 'production' && !appBaseUrlValue) {
-  errors.push('APP_BASE_URL wajib diisi di production.');
+if (nodeEnv === 'production') {
+  if (!appBaseUrlValue) {
+    errors.push('APP_BASE_URL wajib diisi di production.');
+  } else if (baseUrlValid && parsedBaseUrl.protocol !== 'https:') {
+    errors.push('APP_BASE_URL wajib menggunakan https di production.');
+  }
 }
 
 const cookieSecure = parseBoolean(
@@ -98,10 +130,9 @@ if (nodeEnv === 'production' && !cookieSecure) {
   errors.push('COOKIE_SECURE harus true di production.');
 }
 
-const trustProxy = parseBoolean(
+const trustProxy = parseTrustProxy(
   process.env.TRUST_PROXY,
   false,
-  'TRUST_PROXY',
   errors,
 );
 
@@ -113,9 +144,9 @@ const sessionTtlDays =
 if (
   !Number.isInteger(sessionTtlDays) ||
   sessionTtlDays < 1 ||
-  sessionTtlDays > 3650
+  sessionTtlDays > 365
 ) {
-  errors.push('SESSION_TTL_DAYS harus berupa bilangan bulat antara 1 dan 3650.');
+  errors.push('SESSION_TTL_DAYS harus berupa bilangan bulat antara 1 dan 365.');
 }
 
 const mailTransport =
@@ -137,18 +168,30 @@ if (Boolean(smtpUser) !== Boolean(smtpPass)) {
   errors.push('SMTP_USER dan SMTP_PASS harus diisi bersama.');
 }
 if (nodeEnv === 'production') {
-  if (mailTransport !== 'smtp') {
-    errors.push('MAIL_TRANSPORT harus bernilai smtp di production.');
+  if (mailTransport === 'memory') {
+    errors.push('MAIL_TRANSPORT memory tidak diizinkan di production.');
   }
-  if (!smtpHost) {
-    errors.push('SMTP_HOST wajib diisi di production.');
-  }
-  if (!smtpFrom || /[\r\n]/.test(smtpFrom)) {
-    errors.push('SMTP_FROM wajib diisi dan valid di production.');
+  if (mailTransport === 'smtp') {
+    if (!smtpHost) {
+      errors.push('SMTP_HOST wajib diisi di production.');
+    }
+    if (smtpPort === null) {
+      errors.push('SMTP_PORT harus valid di production.');
+    }
+    if (!smtpUser) {
+      errors.push('SMTP_USER wajib diisi di production.');
+    }
+    if (!smtpPass) {
+      errors.push('SMTP_PASS wajib diisi di production.');
+    }
+    if (!smtpFrom || /[\r\n]/.test(smtpFrom)) {
+      errors.push('SMTP_FROM wajib diisi dan valid di production.');
+    }
   }
 }
 
 if (errors.length > 0) {
+  // Pesan error hanya menyebut nama variabel, tidak pernah mencetak nilainya.
   console.error(`Konfigurasi tidak valid:\n- ${errors.join('\n- ')}`);
   process.exit(1);
 }

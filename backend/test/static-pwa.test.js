@@ -161,7 +161,7 @@ describe('Aset statis PWA (manifest & ikon)', () => {
 
   test('static middleware tidak mengganggu route /api/*', async () => {
     const health = await request(app).get('/api/health').expect(200);
-    assert.deepEqual(health.body, { status: 'ok' });
+    assert.deepEqual(health.body, { status: 'ok', db: 'ok' });
 
     const missingApi = await request(app)
       .get('/api/tidak-ada.webmanifest')

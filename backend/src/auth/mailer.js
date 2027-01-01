@@ -21,10 +21,16 @@ function createTransport() {
     });
   }
 
+  const secure = config.smtpPort === 465;
   return nodemailer.createTransport({
     host: config.smtpHost,
     port: config.smtpPort,
-    secure: config.smtpPort === 465,
+    secure,
+    requireTLS: !secure,
+    tls: {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+    },
     ...(config.smtpUser
       ? { auth: { user: config.smtpUser, pass: config.smtpPass } }
       : {}),
@@ -49,7 +55,20 @@ async function sendEmail({ to, subject, text }) {
   if (['json', 'memory'].includes(config.mailTransport)) {
     sentMessages.push(message);
   }
-  return transport.sendMail(message);
+
+  try {
+    return await transport.sendMail(message);
+  } catch (error) {
+    // Jangan teruskan detail server SMTP/error mentah ke pemanggil atau log.
+    const code =
+      typeof error?.code === 'string' && error.code.trim()
+        ? error.code.trim()
+        : 'EMAIL_SEND_ERROR';
+    console.error(`Email delivery failed (${code}).`);
+    const safeError = new Error('Gagal mengirim email.');
+    safeError.code = code;
+    throw safeError;
+  }
 }
 
 function sendVerificationEmail({ to, token }) {
@@ -89,6 +108,7 @@ function clearSentMessages() {
 }
 
 module.exports = {
+  createTransport,
   sendVerificationEmail,
   sendPasswordResetEmail,
   sendInviteEmail,

@@ -37,7 +37,7 @@ describe('Security headers & CSP', () => {
   test('respons API memuat security headers yang sama', async () => {
     const response = await request(app).get('/api/health').expect(200);
 
-    assert.deepEqual(response.body, { status: 'ok' });
+    assert.deepEqual(response.body, { status: 'ok', db: 'ok' });
     assertSecurityHeaders(response.headers);
   });
 
@@ -161,6 +161,6 @@ describe('Pemeriksaan Origin/Referer (CSRF)', () => {
       .set('Origin', 'https://evil.example')
       .expect(200);
 
-    assert.deepEqual(response.body, { status: 'ok' });
+    assert.deepEqual(response.body, { status: 'ok', db: 'ok' });
   });
 });
