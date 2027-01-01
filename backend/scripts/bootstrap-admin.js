@@ -69,9 +69,16 @@ async function bootstrapAdmin({ db, env = process.env } = {}) {
         'SELECT id, email FROM users WHERE is_admin = true ORDER BY id LIMIT 1',
       );
       if (existingAdmin.rowCount === 0) {
-        throw new Error(
-          'ADMIN_EMAIL dan ADMIN_PASSWORD wajib diisi sebelum admin pertama dibuat.',
+        const unassignedItems = await client.query(
+          'SELECT EXISTS (SELECT 1 FROM vault_items WHERE user_id IS NULL) AS has_unassigned_items',
         );
+        if (unassignedItems.rows[0].has_unassigned_items) {
+          throw new Error(
+            'ADMIN_EMAIL dan ADMIN_PASSWORD wajib diisi sebelum item lama dapat ditautkan ke admin.',
+          );
+        }
+        await client.query('COMMIT');
+        return { admin: null, created: false, backfilled: 0, skipped: true };
       }
       admin = existingAdmin.rows[0];
     }
@@ -99,9 +106,15 @@ async function main() {
   const { pool } = require('../src/db');
   try {
     const result = await bootstrapAdmin({ db: pool });
-    console.log(
-      `Admin ${result.admin.email} siap; ${result.backfilled} item lama ditautkan.`,
-    );
+    if (result.admin) {
+      console.log(
+        `Admin ${result.admin.email} siap; ${result.backfilled} item lama ditautkan.`,
+      );
+    } else {
+      console.log(
+        'Bootstrap admin dilewati; tidak ada kredensial atau item lama yang perlu ditautkan.',
+      );
+    }
   } finally {
     await pool.end();
   }
